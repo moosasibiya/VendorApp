@@ -1,10 +1,18 @@
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches } from 'class-validator';
 
 export class LoginDto {
   @IsEmail()
   email!: string;
 
   @IsString()
-  @MinLength(8, { message: 'password must be at least 8 characters' })
   password!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'mfaCode must be a 6-digit code' })
+  mfaCode?: string;
+
+  @IsOptional()
+  @IsString()
+  backupCode?: string;
 }
