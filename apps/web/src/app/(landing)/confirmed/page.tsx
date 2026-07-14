@@ -3,27 +3,21 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { getCountdownState, getLaunchDate, type CountdownState } from "@/lib/launch-date";
 
 // ─── Countdown ────────────────────────────────────────────────────────────────
-const LAUNCH = new Date("2026-07-01T00:00:00+02:00").getTime();
-
-function useCountdown() {
-  const [t, setT] = useState({ d: "00", h: "00", m: "00", s: "00" });
+function useCountdown(): CountdownState {
+  const [state, setState] = useState<CountdownState>({ status: "tba" });
   useEffect(() => {
-    const tick = () => {
-      let diff = Math.max(0, LAUNCH - Date.now());
-      const d = Math.floor(diff / 86400000); diff -= d * 86400000;
-      const h = Math.floor(diff / 3600000);  diff -= h * 3600000;
-      const m = Math.floor(diff / 60000);    diff -= m * 60000;
-      const s = Math.floor(diff / 1000);
-      const p = (n: number) => String(n).padStart(2, "0");
-      setT({ d: p(d), h: p(h), m: p(m), s: p(s) });
-    };
-    tick();
-    const id = setInterval(tick, 1000);
+    // Intentional: the real countdown depends on the client's clock and must
+    // differ from the "tba" SSR placeholder, so it can only be computed here,
+    // not during render (that would cause a hydration mismatch).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState(getCountdownState());
+    const id = setInterval(() => setState(getCountdownState()), 1000);
     return () => clearInterval(id);
   }, []);
-  return t;
+  return state;
 }
 
 // ─── Copy button ──────────────────────────────────────────────────────────────
@@ -82,7 +76,12 @@ function ConfirmedContent() {
   const pct       = Math.min(100, Math.max(4, (pos / total) * 100));
   const inviteLink = rawLink || `vendr.studio/join?ref=${code}`;
 
-  const { d, h, m, s } = useCountdown();
+  const countdown = useCountdown();
+  const launchDateLabel = getLaunchDate()?.toLocaleDateString("en-ZA", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 
   // refs for animated elements
   const beamsRef  = useRef<HTMLDivElement>(null);
@@ -91,8 +90,6 @@ function ConfirmedContent() {
   const pmarkRef  = useRef<HTMLDivElement>(null);
   const ptrackRef = useRef<HTMLDivElement>(null);
   const motesRef  = useRef<HTMLDivElement>(null);
-  const cursorRef = useRef<HTMLDivElement>(null);
-  const dotRef    = useRef<HTMLDivElement>(null);
 
   // Load DM Serif Display
   useEffect(() => {
@@ -183,31 +180,6 @@ function ConfirmedContent() {
     return () => { window.removeEventListener("scroll", check); window.removeEventListener("resize", check); clearTimeout(fallback); };
   }, []);
 
-  // Custom cursor
-  useEffect(() => {
-    const cur = cursorRef.current;
-    const dot = dotRef.current;
-    if (!cur || !dot) return;
-    let tx = innerWidth / 2, ty = innerHeight / 2, cx = tx, cy = ty;
-    let raf: number;
-    const onMove = (e: MouseEvent) => { tx = e.clientX; ty = e.clientY; };
-    const loop = () => {
-      cx += (tx - cx) * 0.18; cy += (ty - cy) * 0.18;
-      cur.style.transform = `translate(${cx}px,${cy}px) translate(-50%,-50%)`;
-      dot.style.transform = `translate(${tx}px,${ty}px) translate(-50%,-50%)`;
-      raf = requestAnimationFrame(loop);
-    };
-    window.addEventListener("mousemove", onMove);
-    raf = requestAnimationFrame(loop);
-    const addHot = () => cur.classList.add("vc-cursor-hot");
-    const remHot = () => cur.classList.remove("vc-cursor-hot");
-    document.querySelectorAll("a,button").forEach(el => {
-      el.addEventListener("mouseenter", addHot);
-      el.addEventListener("mouseleave", remHot);
-    });
-    return () => { window.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
-  }, []);
-
   return (
     <>
       <style>{`
@@ -249,10 +221,6 @@ function ConfirmedContent() {
         .vc-ptrack .vc-pmark { opacity:0; transition:opacity .6s ease 1.4s, left 1.6s cubic-bezier(.2,.8,.2,1); }
         .vc-ptrack.vc-filled .vc-pmark { opacity:1; }
 
-        .vc-cursor { position:fixed;top:0;left:0;pointer-events:none;z-index:200;width:30px;height:30px;border:1px solid rgba(207,233,255,.5);border-radius:50%;mix-blend-mode:difference;transition:width .3s cubic-bezier(.2,.8,.2,1),height .3s,border-color .3s; }
-        .vc-cursor.vc-cursor-hot { width:56px;height:56px;border-color:#b58bd6; }
-        .vc-cursor-dot { position:fixed;top:0;left:0;pointer-events:none;z-index:200;width:4px;height:4px;background:#cfe9ff;border-radius:50%; }
-        @media (hover:none),(pointer:coarse) { .vc-cursor,.vc-cursor-dot{display:none!important} }
 
         .vc-step { transition:border-color .5s,transform .5s cubic-bezier(.2,.8,.2,1); }
         .vc-step::after { content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 0% 0%,rgba(181,139,214,0),transparent 60%);transition:background .5s;pointer-events:none; }
@@ -268,10 +236,6 @@ function ConfirmedContent() {
         footer a { transition:color .4s; }
         footer a:hover { color:#cfe9ff!important; }
       `}</style>
-
-      {/* Custom cursor */}
-      <div ref={cursorRef} className="vc-cursor" />
-      <div ref={dotRef}    className="vc-cursor-dot" />
 
       {/* Scene */}
       <div aria-hidden="true" style={{ position:"fixed", inset:0, overflow:"hidden", zIndex:0, pointerEvents:"none" }}>
@@ -315,7 +279,7 @@ function ConfirmedContent() {
         {/* Nav */}
         <nav style={{
           position:"sticky", top:0, zIndex:60,
-          padding:"16px clamp(20px,5vw,56px)",
+          padding:"10px clamp(20px,5vw,56px)",
           display:"flex", alignItems:"center", justifyContent:"space-between",
           background:"rgba(0,0,15,.55)",
           backdropFilter:"blur(16px)", WebkitBackdropFilter:"blur(16px)",
@@ -328,7 +292,7 @@ function ConfirmedContent() {
             VENDR<span style={{ color:"#b58bd6" }}>.</span>STUDIO
           </Link>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <Link href="/#signup" className="vc-nav-pill" style={{
+            <Link href="/#join" className="vc-nav-pill" style={{
               display:"inline-flex", alignItems:"center", gap:8,
               fontFamily:"var(--display)", fontWeight:400, fontSize:10, letterSpacing:"0.3em",
               textTransform:"uppercase", color:"#cfe9ff", textDecoration:"none",
@@ -354,13 +318,14 @@ function ConfirmedContent() {
         {/* Hero */}
         <section style={{
           position:"relative", zIndex:2,
-          padding:"clamp(56px,9vw,110px) clamp(20px,5vw,60px) clamp(36px,6vw,70px)",
+          padding:"clamp(8px,1.8vw,24px) clamp(20px,5vw,60px) clamp(28px,5vw,54px)",
           display:"flex", flexDirection:"column", alignItems:"center", textAlign:"center",
+          transform:"translateY(-18px)",
         }}>
           {/* Seal mark */}
           <div data-vc-reveal className="vc-reveal" style={{
-            position:"relative", width:84, height:84, borderRadius:"50%",
-            display:"flex", alignItems:"center", justifyContent:"center", marginBottom:30,
+            position:"relative", width:70, height:70, borderRadius:"50%",
+            display:"flex", alignItems:"center", justifyContent:"center", marginBottom:22,
             background:"radial-gradient(circle at 38% 34%, rgba(207,233,255,.30), rgba(101,34,99,.22))",
             border:"1px solid rgba(207,233,255,.32)",
             boxShadow:"0 0 70px rgba(181,139,214,.32), 0 0 26px rgba(101,34,99,.4), inset 0 1px 0 rgba(255,255,255,.12)",
@@ -377,7 +342,7 @@ function ConfirmedContent() {
 
           {/* Kicker */}
           <div data-vc-reveal style={{
-            display:"inline-flex", alignItems:"center", gap:14, marginBottom:24,
+            display:"inline-flex", alignItems:"center", gap:14, marginBottom:18,
             fontSize:10.5, letterSpacing:"0.46em", textTransform:"uppercase", color:"rgba(207,233,255,.66)",
           }}>
             <span style={{ width:34, height:1, background:"linear-gradient(90deg, transparent, rgba(207,233,255,.32), transparent)", display:"inline-block" }} />
@@ -391,7 +356,7 @@ function ConfirmedContent() {
           <h1 data-vc-reveal style={{
             margin:0, maxWidth:"16ch",
             fontFamily:"var(--display)", fontWeight:300,
-            fontSize:"clamp(40px,8vw,104px)", lineHeight:0.95,
+            fontSize:"clamp(38px,7.2vw,92px)", lineHeight:0.94,
             letterSpacing:"-0.03em", textTransform:"uppercase", color:"#cfe9ff",
           }}>
             {firstName ? <>{firstName},</> : null}{" "}
@@ -401,18 +366,16 @@ function ConfirmedContent() {
 
           {/* Subtitle */}
           <p data-vc-reveal style={{
-            margin:"26px auto 0", maxWidth:"46ch",
-            fontSize:"clamp(14px,2vw,18px)", lineHeight:1.7,
+            margin:"20px auto 0", maxWidth:"38ch",
+            fontSize:"clamp(14px,1.7vw,17px)", lineHeight:1.55,
             color:"rgba(207,233,255,.66)", letterSpacing:"0.015em",
           }}>
-            Your seat is held. We open the doors on{" "}
-            <strong style={{ color:"#cfe9ff", fontWeight:400 }}>01 July 2026</strong>{" "}
-            — and you&apos;ll be among the first through them. Share your link; every referral moves you up the founding list.
+            Your seat is held. You&apos;re on the founding list. Share your link to move up and unlock early perks.
           </p>
 
           {/* Position strip */}
           <div data-vc-reveal style={{
-            marginTop:34, width:"100%", maxWidth:460,
+            marginTop:26, width:"100%", maxWidth:460,
             border:"1px solid rgba(207,233,255,.09)", borderRadius:14,
             background:"rgba(4,6,28,.72)", backdropFilter:"blur(14px)",
             padding:"18px 22px 20px", textAlign:"left",
@@ -560,7 +523,7 @@ function ConfirmedContent() {
             {[
               { n:"01", t:"Follow us",      b:<>Stay close to <Ser>@vendr.studio</Ser> on Instagram and TikTok — early access details drop there first.</> },
               { n:"02", t:"Refer a friend", b:<>Share your invite link. Every referral moves you up the founding list and unlocks extra perks.</> },
-              { n:"03", t:"Get verified",   b:<>We open the platform on <Ser>01 July 2026.</Ser> You&apos;ll be among the first through the door.</> },
+              { n:"03", t:"Get verified",   b:<>We&apos;ll email your founding invite the moment <Ser>the doors open.</Ser> You&apos;ll be among the first through.</> },
             ].map(({ n, t, b }) => (
               <div key={n} data-vc-reveal className="vc-step" style={{
                 position:"relative", padding:"28px 24px 26px",
@@ -596,38 +559,40 @@ function ConfirmedContent() {
           display:"flex", flexDirection:"column", alignItems:"center",
         }}>
           <div data-vc-reveal style={{ fontSize:10, letterSpacing:"0.5em", textTransform:"uppercase", color:"rgba(207,233,255,.45)", marginBottom:26 }}>
-            The doors open in
+            {countdown.status === "counting" ? "The doors open in" : "A new launch date is on its way"}
           </div>
 
-          <div data-vc-reveal style={{ display:"flex", alignItems:"flex-start", gap:"clamp(14px,4vw,40px)" }}>
-            {[
-              { val: d, lbl:"Days" },
-              { val: h, lbl:"Hours" },
-              { val: m, lbl:"Mins" },
-              { val: s, lbl:"Secs" },
-            ].map(({ val, lbl }, i) => (
-              <>
-                {i > 0 && (
-                  <span key={`colon-${i}`} style={{
-                    fontFamily:"var(--display)", fontWeight:300,
-                    fontSize:"clamp(30px,6vw,64px)", lineHeight:1,
-                    color:"rgba(207,233,255,.32)", alignSelf:"flex-start",
-                    marginTop:"clamp(2px,1vw,8px)",
-                  }}>:</span>
-                )}
-                <div key={lbl} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:10 }}>
-                  <span style={{
-                    fontFamily:"var(--display)", fontWeight:300,
-                    fontSize:"clamp(40px,9vw,88px)", lineHeight:0.9,
-                    letterSpacing:"-0.02em", color:"#cfe9ff",
-                    fontVariantNumeric:"tabular-nums",
-                    textShadow:"0 0 40px rgba(181,139,214,.25)",
-                  }}>{val}</span>
-                  <span style={{ fontSize:9, letterSpacing:"0.4em", textTransform:"uppercase", color:"rgba(207,233,255,.32)" }}>{lbl}</span>
-                </div>
-              </>
-            ))}
-          </div>
+          {countdown.status === "counting" && (
+            <div data-vc-reveal style={{ display:"flex", alignItems:"flex-start", gap:"clamp(14px,4vw,40px)" }}>
+              {[
+                { val: countdown.d, lbl:"Days" },
+                { val: countdown.h, lbl:"Hours" },
+                { val: countdown.m, lbl:"Mins" },
+                { val: countdown.s, lbl:"Secs" },
+              ].map(({ val, lbl }, i) => (
+                <>
+                  {i > 0 && (
+                    <span key={`colon-${i}`} style={{
+                      fontFamily:"var(--display)", fontWeight:300,
+                      fontSize:"clamp(30px,6vw,64px)", lineHeight:1,
+                      color:"rgba(207,233,255,.32)", alignSelf:"flex-start",
+                      marginTop:"clamp(2px,1vw,8px)",
+                    }}>:</span>
+                  )}
+                  <div key={lbl} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:10 }}>
+                    <span style={{
+                      fontFamily:"var(--display)", fontWeight:300,
+                      fontSize:"clamp(40px,9vw,88px)", lineHeight:0.9,
+                      letterSpacing:"-0.02em", color:"#cfe9ff",
+                      fontVariantNumeric:"tabular-nums",
+                      textShadow:"0 0 40px rgba(181,139,214,.25)",
+                    }}>{val}</span>
+                    <span style={{ fontSize:9, letterSpacing:"0.4em", textTransform:"uppercase", color:"rgba(207,233,255,.32)" }}>{lbl}</span>
+                  </div>
+                </>
+              ))}
+            </div>
+          )}
 
           <div data-vc-reveal style={{ marginTop:30, display:"flex", alignItems:"center", gap:10 }}>
             <span style={{
@@ -636,7 +601,9 @@ function ConfirmedContent() {
               animation:"vc-gemGlow 2s ease-in-out infinite",
             }} />
             <span style={{ fontSize:10, letterSpacing:"0.34em", textTransform:"uppercase", color:"rgba(207,233,255,.45)" }}>
-              Platform launches <strong style={{ color:"#cfe9ff", fontWeight:400 }}>01 July 2026</strong> · you&apos;re on the founding list
+              {countdown.status === "counting"
+                ? <>Platform launches <strong style={{ color:"#cfe9ff", fontWeight:400 }}>{launchDateLabel}</strong> · you&apos;re on the founding list</>
+                : <>We&apos;ll email your founding invite the moment it&apos;s confirmed</>}
             </span>
           </div>
         </section>
