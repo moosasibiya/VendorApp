@@ -122,21 +122,22 @@ export class NotificationsService {
     db: DbClient,
     inputs: CreateNotificationInput[],
   ): Promise<NotificationRecord[]> {
-    const notifications: NotificationRecord[] = [];
-    for (const input of inputs) {
-      const notification = await db.notification.create({
-        data: {
-          userId: input.userId,
-          type: input.type,
-          title: input.title,
-          body: input.body,
-          metadata: input.metadata ?? Prisma.DbNull,
-        },
-        select: notificationSelect,
-      });
-      notifications.push(notification);
+    if (inputs.length === 0) {
+      return [];
     }
-    return notifications;
+    // createManyAndReturn batches the insert into one round trip while still
+    // returning generated ids/createdAt, which emitMany needs per-row to emit
+    // over the socket - a plain createMany() can't return rows.
+    return db.notification.createManyAndReturn({
+      data: inputs.map((input) => ({
+        userId: input.userId,
+        type: input.type,
+        title: input.title,
+        body: input.body,
+        metadata: input.metadata ?? Prisma.DbNull,
+      })),
+      select: notificationSelect,
+    });
   }
 
   emitMany(notifications: NotificationRecord[]): void {

@@ -2,6 +2,9 @@
   "name": "@vendorapp/web",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev --webpack",
     "prebuild": "pnpm --dir ../.. --filter @vendorapp/shared build",
