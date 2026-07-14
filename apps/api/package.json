@@ -5,6 +5,9 @@
   "author": "",
   "private": true,
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "nest start --watch",
     "prebuild": "pnpm --dir ../.. --filter @vendorapp/shared build",
@@ -27,7 +30,7 @@
     "prisma:migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "migrate:status": "prisma migrate status --schema prisma/schema.prisma",
-    "type-check": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:import:users": "ts-node --transpile-only scripts/import-users-json.ts",
     "db:seed:core": "ts-node --transpile-only scripts/seed-core-data.ts"
   },

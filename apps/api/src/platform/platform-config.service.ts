@@ -101,25 +101,18 @@ export class PlatformConfigService {
     key: PlatformCounterKey,
     db: DbClient = this.prisma,
   ): Promise<number> {
-    await db.sequenceCounter.upsert({
-      where: { key },
-      update: {},
-      create: { key, value: 0 },
-    });
-
-    const next = await db.sequenceCounter.update({
-      where: { key },
-      data: {
-        value: {
-          increment: 1,
-        },
-      },
-      select: {
-        value: true,
-      },
-    });
-
-    return next.value;
+    // Single atomic upsert-and-increment: two concurrent callers racing on a
+    // not-yet-created key can no longer interleave a separate upsert + update
+    // into duplicate or skipped values, since the insert-or-increment happens
+    // in one round trip under Postgres's ON CONFLICT row lock.
+    const rows = await db.$queryRaw<{ value: number }[]>`
+      INSERT INTO "sequence_counters" ("key", "value", "updatedAt")
+      VALUES (${key}, 1, NOW())
+      ON CONFLICT ("key")
+      DO UPDATE SET "value" = "sequence_counters"."value" + 1, "updatedAt" = NOW()
+      RETURNING "value"
+    `;
+    return rows[0].value;
   }
 
   async formatSupportTicketNumber(db: DbClient = this.prisma): Promise<string> {
