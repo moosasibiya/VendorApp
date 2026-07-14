@@ -1,12 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Min,
-  validateSync,
-} from 'class-validator';
+import { IsEnum, IsOptional, IsString, validateSync } from 'class-validator';
 
 enum NodeEnv {
   Development = 'development',
@@ -64,8 +57,19 @@ class EnvironmentVariables {
   UPSTASH_REDIS_REST_TOKEN?: string;
 }
 
-// Required vars that must be non-empty strings (cannot be expressed cleanly with class-validator alone)
-const REQUIRED_ENV_VARS: (keyof NodeJS.ProcessEnv)[] = ['DATABASE_URL', 'AUTH_TOKEN_SECRET'];
+// Always required in every environment
+const REQUIRED_ENV_VARS: (keyof NodeJS.ProcessEnv)[] = [
+  'DATABASE_URL',
+  'AUTH_TOKEN_SECRET',
+];
+
+// Required in production — missing any of these at startup is a misconfiguration,
+// not a runtime error to be swallowed silently.
+const REQUIRED_IN_PRODUCTION: (keyof NodeJS.ProcessEnv)[] = [
+  'WEB_ORIGIN', // invite links and email redirects point here
+  'RESEND_API_KEY', // transactional email
+  'EMAIL_FROM', // sender address
+];
 
 export function validateEnv(): void {
   const missing = REQUIRED_ENV_VARS.filter((key) => {
@@ -78,6 +82,29 @@ export function validateEnv(): void {
       `Missing required environment variables: ${missing.join(', ')}\n` +
         `Copy apps/api/.env.example to apps/api/.env and fill in the values.`,
     );
+  }
+
+  const authTokenSecret = process.env.AUTH_TOKEN_SECRET?.trim();
+  if (authTokenSecret && authTokenSecret.length < 32) {
+    throw new Error(
+      'AUTH_TOKEN_SECRET must be at least 32 characters. ' +
+        'Generate one with: openssl rand -hex 32',
+    );
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    const missingProd = REQUIRED_IN_PRODUCTION.filter((key) => {
+      const val = process.env[key]?.trim();
+      return !val;
+    });
+
+    if (missingProd.length > 0) {
+      throw new Error(
+        `Missing required production environment variables: ${missingProd.join(', ')}\n` +
+          `These must be set before starting the server in production.\n` +
+          `See apps/api/.env.example for descriptions.`,
+      );
+    }
   }
 
   const validated = plainToInstance(EnvironmentVariables, process.env, {

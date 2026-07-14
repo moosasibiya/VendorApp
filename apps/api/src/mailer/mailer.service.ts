@@ -1,6 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 type BookingEmailInput = {
   recipientEmail: string;
   recipientName?: string | null;
@@ -27,6 +36,7 @@ type ArtistApprovedLiveEmailInput = {
 type InsiderEmailInput = {
   firstName: string;
   userType: 'CLIENT' | 'ARTIST';
+  referralCode?: string;
   inviteLink?: string;
   referralCount?: number;
 };
@@ -91,9 +101,9 @@ export class MailerService {
         `Location: ${booking.location}`,
       ].join('\n\n'),
       html: [
-        `<p>${greeting}</p>`,
-        `<p><strong>${booking.counterpartName}</strong> confirmed the booking "<strong>${booking.title}</strong>".</p>`,
-        `<p>Event date: ${booking.eventDate}<br/>Location: ${booking.location}</p>`,
+        `<p>${this.greetingHtml(booking.recipientName)}</p>`,
+        `<p><strong>${escapeHtml(booking.counterpartName)}</strong> confirmed the booking "<strong>${escapeHtml(booking.title)}</strong>".</p>`,
+        `<p>Event date: ${escapeHtml(booking.eventDate)}<br/>Location: ${escapeHtml(booking.location)}</p>`,
       ].join(''),
     });
   }
@@ -117,11 +127,11 @@ export class MailerService {
         `Location: ${booking.location}`,
       ].join('\n\n'),
       html: [
-        `<p>${greeting}</p>`,
-        `<p>Your booking "<strong>${booking.title}</strong>" is confirmed and paid.</p>`,
-        `<p><strong>Safety code:</strong> ${booking.verificationCode}</p>`,
+        `<p>${this.greetingHtml(booking.recipientName)}</p>`,
+        `<p>Your booking "<strong>${escapeHtml(booking.title)}</strong>" is confirmed and paid.</p>`,
+        `<p><strong>Safety code:</strong> ${escapeHtml(booking.verificationCode)}</p>`,
         '<p>Share this code with the artist when the job is ready to begin.</p>',
-        `<p>Event date: ${booking.eventDate}<br/>Location: ${booking.location}</p>`,
+        `<p>Event date: ${escapeHtml(booking.eventDate)}<br/>Location: ${escapeHtml(booking.location)}</p>`,
       ].join(''),
     });
   }
@@ -144,8 +154,8 @@ export class MailerService {
         `Open your dashboard: ${dashboardUrl}`,
       ].join('\n\n'),
       html: [
-        `<p>${greeting}</p>`,
-        `<p><strong>${input.artistName}</strong> has been approved and is now live on Vendr Studios.</p>`,
+        `<p>${this.greetingHtml(input.recipientName)}</p>`,
+        `<p><strong>${escapeHtml(input.artistName)}</strong> has been approved and is now live on Vendr Studios.</p>`,
         `<p><a href="${dashboardUrl}">Open your dashboard</a></p>`,
       ].join(''),
     });
@@ -156,23 +166,39 @@ export class MailerService {
     input: InsiderEmailInput,
   ): Promise<void> {
     const greeting = `Hi ${input.firstName},`;
+    const referralLines =
+      input.referralCode && input.inviteLink
+        ? [
+            `Your referral code: ${input.referralCode}`,
+            `Your personal invite link: ${input.inviteLink}`,
+            'Share your link — every referral moves you up the founding list.',
+          ]
+        : [];
+
     await this.sendEmail({
       to,
       subject: 'Welcome to the VendrStudio Insider Programme',
       text: [
         greeting,
         'Welcome to the VendrStudio Insider Programme.',
-        'Follow Instagram: https://instagram.com/vendr.studio',
-        'Follow TikTok: https://tiktok.com/@vendr.studio',
-        'Reply "Done" once complete. Verification is manual for now.',
-        'Your personal invite link unlocks after your Insider status is verified.',
+        ...referralLines,
+        'Follow us for early access updates:',
+        'Instagram: https://instagram.com/vendr.studio',
+        'TikTok: https://tiktok.com/@vendr.studio',
       ].join('\n\n'),
       html: [
-        `<p>${greeting}</p>`,
+        `<p>${this.greetingHtml(input.firstName)}</p>`,
         '<p>Welcome to the <strong>VendrStudio Insider Programme</strong>.</p>',
-        '<p>Follow <a href="https://instagram.com/vendr.studio">Instagram</a> and <a href="https://tiktok.com/@vendr.studio">TikTok</a>.</p>',
-        '<p>Reply <strong>Done</strong> once complete. Verification is manual for now.</p>',
-        '<p>Your personal invite link unlocks after your Insider status is verified.</p>',
+        ...(input.referralCode && input.inviteLink
+          ? [
+              `<p><strong>Your referral code:</strong> ${escapeHtml(input.referralCode)}</p>`,
+              `<p><strong>Your invite link:</strong> <a href="${escapeHtml(input.inviteLink)}">${escapeHtml(input.inviteLink)}</a></p>`,
+              '<p>Share your link — every referral moves you up the founding list.</p>',
+            ]
+          : []),
+        '<p>Follow us for early access updates:<br/>',
+        '<a href="https://instagram.com/vendr.studio">Instagram</a> &nbsp;·&nbsp; ',
+        '<a href="https://tiktok.com/@vendr.studio">TikTok</a></p>',
       ].join(''),
     });
   }
@@ -198,9 +224,9 @@ export class MailerService {
         'Referrals only count after the person you invited is manually verified.',
       ].join('\n\n'),
       html: [
-        `<p>${greeting}</p>`,
+        `<p>${this.greetingHtml(input.firstName)}</p>`,
         '<p>Congratulations. Your Insider status is activated.</p>',
-        `<p>Your personal invite link: <a href="${input.inviteLink}">${input.inviteLink}</a></p>`,
+        `<p>Your personal invite link: <a href="${escapeHtml(input.inviteLink ?? '')}">${escapeHtml(input.inviteLink ?? '')}</a></p>`,
         `<p>${reward}</p>`,
         '<p>Referrals only count after the person you invited is manually verified.</p>',
       ].join(''),
@@ -227,11 +253,15 @@ export class MailerService {
         reward,
       ].join('\n\n'),
       html: [
-        `<p>${greeting}</p>`,
+        `<p>${this.greetingHtml(input.firstName)}</p>`,
         '<p>Someone joined and was verified through your invite link.</p>',
         `<p>${reward}</p>`,
       ].join(''),
     });
+  }
+
+  private greetingHtml(name?: string | null): string {
+    return name ? `Hi ${escapeHtml(name)},` : 'Hello,';
   }
 
   private async sendEmail(input: {
