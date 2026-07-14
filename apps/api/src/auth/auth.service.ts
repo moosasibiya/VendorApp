@@ -87,6 +87,14 @@ export class AuthService {
     'AUTH_LOGIN_ATTEMPT_WINDOW_SECONDS',
     60,
   );
+  private readonly maxMfaAttemptsPerWindow = this.getPositiveIntEnv(
+    'AUTH_MAX_MFA_ATTEMPTS_PER_WINDOW',
+    5,
+  );
+  private readonly mfaWindowSeconds = this.getPositiveIntEnv(
+    'AUTH_MFA_ATTEMPT_WINDOW_SECONDS',
+    300,
+  );
   private readonly passwordResetExpiresMinutes = this.getPositiveIntEnv(
     'AUTH_PASSWORD_RESET_EXPIRES_MINUTES',
     60,
@@ -207,7 +215,9 @@ export class AuthService {
 
     const verificationToken = this.createEmailVerificationToken(user);
     // Fire-and-forget — never block signup on email delivery; MailerService logs failures
-    this.mailerService.sendVerificationEmail(user.email, verificationToken).catch(() => undefined);
+    this.mailerService
+      .sendVerificationEmail(user.email, verificationToken)
+      .catch(() => undefined);
 
     await this.audit('signup_success', true, {
       userId: user.id,
@@ -550,7 +560,9 @@ export class AuthService {
     });
 
     // Fire-and-forget — never block password reset on email delivery
-    this.mailerService.sendPasswordReset(user.email, resetToken).catch(() => undefined);
+    this.mailerService
+      .sendPasswordReset(user.email, resetToken)
+      .catch(() => undefined);
 
     await this.audit('password_reset_requested', true, {
       userId: user.id,
@@ -571,6 +583,7 @@ export class AuthService {
     newPassword: string,
     context?: RequestContext,
   ): Promise<void> {
+    await this.enforceAuthRateLimit('reset-password', context?.ipAddress);
     const [userId, resetSecret] = token.split('.');
     if (!userId || !resetSecret) {
       await this.audit('password_reset_failed', false, {
@@ -779,7 +792,9 @@ export class AuthService {
 
     const token = this.createEmailVerificationToken(user);
     // Fire-and-forget — never block resend on email delivery
-    this.mailerService.sendVerificationEmail(user.email, token).catch(() => undefined);
+    this.mailerService
+      .sendVerificationEmail(user.email, token)
+      .catch(() => undefined);
 
     await this.audit('verification_email_resent', true, {
       userId: user.id,
@@ -793,6 +808,7 @@ export class AuthService {
     userId: string,
     context?: RequestContext,
   ): Promise<{ secret: string; otpauthUrl: string }> {
+    await this.enforceMfaRateLimit('setup', userId);
     const user = await this.usersStore.findById(userId);
     if (!user) {
       throw new UnauthorizedException('User not found for token');
@@ -820,6 +836,7 @@ export class AuthService {
     code: string,
     context?: RequestContext,
   ): Promise<{ backupCodes: string[]; token: string }> {
+    await this.enforceMfaRateLimit('enable', userId);
     const user = await this.usersStore.findById(userId);
     if (!user) {
       throw new UnauthorizedException('User not found for token');
@@ -876,6 +893,7 @@ export class AuthService {
     input: MfaVerificationInput,
     context?: RequestContext,
   ): Promise<{ token: string }> {
+    await this.enforceMfaRateLimit('disable', userId);
     const user = await this.usersStore.findById(userId);
     if (!user) {
       throw new UnauthorizedException('User not found for token');
@@ -915,6 +933,7 @@ export class AuthService {
     input: MfaVerificationInput,
     context?: RequestContext,
   ): Promise<{ backupCodes: string[] }> {
+    await this.enforceMfaRateLimit('backup-regenerate', userId);
     const user = await this.usersStore.findById(userId);
     if (!user) {
       throw new UnauthorizedException('User not found for token');
@@ -1303,13 +1322,13 @@ export class AuthService {
 
   private getRoleLandingPath(role: UserRoleValue): string {
     switch (role) {
-      case UserRole.CLIENT:
+      case 'CLIENT':
         return '/explore';
-      case UserRole.AGENCY:
+      case 'AGENCY':
         return '/agency/dashboard';
-      case UserRole.ADMIN:
+      case 'ADMIN':
         return '/admin';
-      case UserRole.ARTIST:
+      case 'ARTIST':
       default:
         return '/dashboard';
     }
@@ -1321,25 +1340,25 @@ export class AuthService {
     }
 
     switch (user.role) {
-      case UserRole.ARTIST: {
+      case 'ARTIST': {
         const artistProfile = await this.prisma.artist.findFirst({
           where: { userId: user.id },
           select: { onboardingCompleted: true },
         });
         return Boolean(artistProfile?.onboardingCompleted);
       }
-      case UserRole.AGENCY: {
+      case 'AGENCY': {
         const agency = await this.prisma.agency.findUnique({
           where: { ownerId: user.id },
           select: { id: true },
         });
         return Boolean(agency);
       }
-      case UserRole.CLIENT:
+      case 'CLIENT':
         return Boolean(
           user.location && (user.clientEventTypes?.length ?? 0) > 0,
         );
-      case UserRole.ADMIN:
+      case 'ADMIN':
         return true;
       default:
         return false;
@@ -1485,13 +1504,15 @@ export class AuthService {
 
   private async enforceAuthRateLimit(
     scope: string,
-    ipAddress?: string | null,
+    identifier?: string | null,
+    options?: { max?: number; windowSeconds?: number; prefix?: string },
   ): Promise<void> {
-    const key = `auth:${scope}:${ipAddress?.trim() || 'unknown'}`;
+    const prefix = options?.prefix ?? 'auth';
+    const key = `${prefix}:${scope}:${identifier?.trim() || 'unknown'}`;
     const decision = await this.rateLimitService.consume(
       key,
-      this.maxIpAttemptsPerWindow,
-      this.ipWindowSeconds,
+      options?.max ?? this.maxIpAttemptsPerWindow,
+      options?.windowSeconds ?? this.ipWindowSeconds,
     );
 
     if (decision.allowed) {
@@ -1502,6 +1523,17 @@ export class AuthService {
       'Too many requests. Please try again shortly.',
       HttpStatus.TOO_MANY_REQUESTS,
     );
+  }
+
+  private async enforceMfaRateLimit(
+    scope: string,
+    userId: string,
+  ): Promise<void> {
+    await this.enforceAuthRateLimit(scope, userId, {
+      max: this.maxMfaAttemptsPerWindow,
+      windowSeconds: this.mfaWindowSeconds,
+      prefix: 'mfa',
+    });
   }
 
   private generateBackupCodes(): string[] {
