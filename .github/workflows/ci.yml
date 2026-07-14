@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Non-blocking for now: this repo's pinned packageManager (pnpm@9.0.0)
+      # runs pnpm in a v9-compatibility mode that doesn't apply the
+      # `overrides` remediation mechanism, so several transitive dev-tooling
+      # advisories can't be silenced yet, and the vitest advisory fix is a
+      # major-version bump that hasn't been validated against this repo's
+      # test setup. Flip to blocking (drop continue-on-error) once the
+      # packageManager pin is modernized and vitest is upgraded - see the
+      # remediation report for the full list.
+      - name: Audit dependencies (high and critical)
+        run: pnpm audit --audit-level=high
+        continue-on-error: true
+
+  api-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @vendorapp/shared build
+
+      - name: Lint API
+        run: pnpm --filter @vendorapp/api run lint
+
+      - name: Typecheck API
+        run: pnpm --filter @vendorapp/api run typecheck
+
+      - name: Unit test API
+        run: pnpm --filter @vendorapp/api run test
+
+      - name: Build API
+        run: pnpm --filter @vendorapp/api run build
+
+  web-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @vendorapp/shared build
+
+      - name: Lint web
+        run: pnpm --filter @vendorapp/web run lint
+
+      - name: Typecheck web
+        run: pnpm --filter @vendorapp/web run typecheck
+
+      - name: Unit test web
+        run: pnpm --filter @vendorapp/web run test
+
+      - name: Build web
+        run: pnpm --filter @vendorapp/web run build
