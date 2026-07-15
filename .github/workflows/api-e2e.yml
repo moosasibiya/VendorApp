@@ -27,18 +27,12 @@ jobs:
     env:
       DATABASE_URL: postgresql://vendorapp:vendorapp_password@localhost:5432/vendorapp?schema=public
       DIRECT_URL: postgresql://vendorapp:vendorapp_password@localhost:5432/vendorapp?schema=public
-      AUTH_COOKIE_SECURE: "false"
-      AUTH_COOKIE_SAME_SITE: lax
-      AUTH_EXPOSE_RESET_TOKEN: "true"
-      AUTH_MFA_ISSUER: VendorApp
       CSRF_COOKIE_NAME: vendrman_csrf
+      CSRF_COOKIE_SECURE: "false"
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Generate ephemeral auth secret
-        run: echo "AUTH_TOKEN_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4

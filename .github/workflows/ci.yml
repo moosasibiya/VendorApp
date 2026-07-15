@@ -25,17 +25,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Non-blocking for now: this repo's pinned packageManager (pnpm@9.0.0)
-      # runs pnpm in a v9-compatibility mode that doesn't apply the
-      # `overrides` remediation mechanism, so several transitive dev-tooling
-      # advisories can't be silenced yet, and the vitest advisory fix is a
-      # major-version bump that hasn't been validated against this repo's
-      # test setup. Flip to blocking (drop continue-on-error) once the
-      # packageManager pin is modernized and vitest is upgraded - see the
-      # remediation report for the full list.
       - name: Audit dependencies (high and critical)
         run: pnpm audit --audit-level=high
-        continue-on-error: true
 
   api-checks:
     runs-on: ubuntu-latest
@@ -54,9 +45,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Build shared package
-        run: pnpm --filter @vendorapp/shared build
 
       - name: Lint API
         run: pnpm --filter @vendorapp/api run lint
@@ -87,9 +75,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Build shared package
-        run: pnpm --filter @vendorapp/shared build
 
       - name: Lint web
         run: pnpm --filter @vendorapp/web run lint
