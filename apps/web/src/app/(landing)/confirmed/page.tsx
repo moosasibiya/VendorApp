@@ -59,7 +59,7 @@ function CopyBtn({ text, label = "Copy" }: { text: string; label?: string }) {
 // ─── Serif accent ─────────────────────────────────────────────────────────────
 function Ser({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
-    <em style={{ fontFamily: "'DM Serif Display', serif", fontStyle: "italic", fontWeight: 400, letterSpacing: 0, ...style }}>
+    <em style={{ fontFamily: 'var(--font-serif-display), "DM Serif Display", serif', fontStyle: "italic", fontWeight: 400, letterSpacing: 0, ...style }}>
       {children}
     </em>
   );
@@ -90,15 +90,6 @@ function ConfirmedContent() {
   const pmarkRef  = useRef<HTMLDivElement>(null);
   const ptrackRef = useRef<HTMLDivElement>(null);
   const motesRef  = useRef<HTMLDivElement>(null);
-
-  // Load DM Serif Display
-  useEffect(() => {
-    if (document.getElementById("vc-serif-font")) return;
-    const l = document.createElement("link");
-    l.id = "vc-serif-font"; l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&display=swap";
-    document.head.appendChild(l);
-  }, []);
 
   // Build beams
   useEffect(() => {
