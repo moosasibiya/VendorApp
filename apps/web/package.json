@@ -7,7 +7,6 @@
   },
   "scripts": {
     "dev": "next dev --webpack",
-    "prebuild": "pnpm --dir ../.. --filter @vendorapp/shared build",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -15,8 +14,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fortawesome/fontawesome-free": "^7.1.0",
-    "@vendorapp/shared": "workspace:*",
     "lucide-react": "^0.562.0",
     "material-symbols": "^0.40.2",
     "next": "16.2.6",
