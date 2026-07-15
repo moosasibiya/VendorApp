@@ -122,39 +122,70 @@ export class PrelaunchService {
       );
     }
 
+    // Check for an existing signup by this email
     const existing = await this.prisma.prelaunchLead.findUnique({
       where: { emailNormalized: email },
     });
     if (existing) {
-      return this.toInsiderResponse(existing, true);
+      // Approximate founding position: count insiders created at or before this record
+      const foundingPosition = await this.prisma.prelaunchLead.count({
+        where: {
+          source: 'INSIDER_PROGRAMME',
+          createdAt: { lte: existing.createdAt },
+        },
+      });
+      return this.toInsiderResponse(
+        existing,
+        true,
+        Math.max(1, foundingPosition),
+      );
     }
 
     const referralCode = await this.generateReferralCode(input.firstName);
-    const lead = await this.prisma.prelaunchLead.create({
-      data: {
-        email,
-        emailNormalized: email,
-        name: `${input.firstName.trim()} ${input.lastName.trim()}`.trim(),
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        phoneNumber,
-        userType: input.userType,
-        referralCode,
-        referredBy: referredBy ?? null,
-        interestType:
-          input.userType === 'ARTIST'
-            ? PrelaunchLeadInterest.CREATIVE
-            : PrelaunchLeadInterest.CLIENT,
-        source: 'INSIDER_PROGRAMME',
-        ipAddress: context?.ipAddress ?? null,
-        userAgent: context?.userAgent ?? null,
+
+    // Count existing insiders and create the new record in a single transaction.
+    // Founding position = count-before-insert + 1.
+    // Note: under PostgreSQL READ COMMITTED (the default), two concurrent transactions
+    // could observe the same count and receive the same position. For a cosmetic
+    // prelaunch display this is an acceptable tradeoff; add a sequence column if
+    // strict uniqueness becomes a requirement.
+    const { lead, foundingPosition } = await this.prisma.$transaction(
+      async (tx) => {
+        const count = await tx.prelaunchLead.count({
+          where: { source: 'INSIDER_PROGRAMME' },
+        });
+        const newLead = await tx.prelaunchLead.create({
+          data: {
+            email,
+            emailNormalized: email,
+            name: `${input.firstName.trim()} ${input.lastName.trim()}`.trim(),
+            firstName: input.firstName.trim(),
+            lastName: input.lastName.trim(),
+            phoneNumber,
+            userType: input.userType,
+            referralCode,
+            referredBy: referredBy ?? null,
+            interestType:
+              input.userType === 'ARTIST'
+                ? PrelaunchLeadInterest.CREATIVE
+                : PrelaunchLeadInterest.CLIENT,
+            source: 'INSIDER_PROGRAMME',
+            ipAddress: context?.ipAddress ?? null,
+            userAgent: context?.userAgent ?? null,
+          },
+        });
+        return { lead: newLead, foundingPosition: count + 1 };
       },
-    });
+    );
+
+    const inviteLink = this.buildInviteLink(lead.referralCode);
 
     void this.mailerService
       .sendInsiderWelcome(lead.email, {
         firstName: lead.firstName,
         userType: lead.userType,
+        referralCode: lead.referralCode,
+        inviteLink,
       })
       .catch((error: unknown) => {
         this.logger.warn(
@@ -166,7 +197,7 @@ export class PrelaunchService {
         );
       });
 
-    return this.toInsiderResponse(lead, false);
+    return this.toInsiderResponse(lead, false, foundingPosition);
   }
 
   async findReferral(code: string) {
@@ -242,6 +273,12 @@ export class PrelaunchService {
     return `${prefix}-${Date.now().toString(36).slice(-6).toUpperCase()}`;
   }
 
+  // Single source of truth for invite link construction.
+  // Consumed by toInsiderResponse (API response) and sendInsiderWelcome (email).
+  private buildInviteLink(referralCode: string): string {
+    return `${this.getWebOrigin()}/insider/${encodeURIComponent(referralCode)}`;
+  }
+
   private toInsiderResponse(
     lead: {
       id: string;
@@ -260,6 +297,7 @@ export class PrelaunchService {
       verifiedAt: Date | null;
     },
     duplicate: boolean,
+    foundingPosition: number,
   ) {
     return {
       id: lead.id,
@@ -269,12 +307,13 @@ export class PrelaunchService {
       phoneNumber: lead.phoneNumber,
       userType: lead.userType,
       referralCode: lead.referralCode,
-      inviteLink: `${this.getWebOrigin()}/insider/${encodeURIComponent(lead.referralCode)}`,
+      inviteLink: this.buildInviteLink(lead.referralCode),
       referredBy: lead.referredBy,
       insiderStatus: lead.insiderStatus,
       instagramFollowed: lead.instagramFollowed,
       tiktokFollowed: lead.tiktokFollowed,
       referralCount: lead.referralCount,
+      foundingPosition,
       createdAt: lead.createdAt.toISOString(),
       verifiedAt: lead.verifiedAt?.toISOString() ?? null,
       duplicate,

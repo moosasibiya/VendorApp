@@ -3,7 +3,6 @@ import {
   Controller,
   Get,
   Post,
-  Query,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -16,7 +15,6 @@ import type {
 import { AuthGuard } from '../auth/auth.guard';
 import { OnboardingCompleteGuard } from '../auth/onboarding-complete.guard';
 import { CreateReviewDto } from './dto/create-review.dto';
-import { ListReviewsQueryDto } from './dto/list-reviews-query.dto';
 import { ReviewsService } from './reviews.service';
 
 type AuthenticatedRequest = {

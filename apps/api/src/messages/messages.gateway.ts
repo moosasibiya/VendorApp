@@ -11,7 +11,7 @@ import { AuthTokenService } from '../auth/auth-token.service';
 import { UsersStore } from '../auth/users.store';
 import { PrismaService } from '../prisma/prisma.service';
 
-type AuthenticatedSocket = Socket & {
+type AuthenticatedSocket = Omit<Socket, 'data'> & {
   data: {
     userId?: string;
   };
@@ -50,7 +50,7 @@ export class MessagesGateway
       const userId = await this.authenticateClient(client);
       const authClient = client as AuthenticatedSocket;
       authClient.data.userId = userId;
-      authClient.join(this.getUserRoom(userId));
+      await authClient.join(this.getUserRoom(userId));
 
       const user = await this.usersStore.findById(userId);
       const conversations = await this.prisma.conversation.findMany({
@@ -70,7 +70,7 @@ export class MessagesGateway
       });
 
       for (const conversation of conversations) {
-        authClient.join(this.getConversationRoom(conversation.id));
+        await authClient.join(this.getConversationRoom(conversation.id));
       }
 
       this.logger.log(
@@ -167,7 +167,10 @@ export class MessagesGateway
       return authPayload.token;
     }
 
-    const authorizationHeader = client.handshake.headers.authorization;
+    const authorizationHeader = client.handshake.headers.authorization as
+      | string
+      | string[]
+      | undefined;
     const authorization = Array.isArray(authorizationHeader)
       ? authorizationHeader[0]
       : authorizationHeader;
@@ -178,7 +181,10 @@ export class MessagesGateway
       }
     }
 
-    const cookieHeader = client.handshake.headers.cookie;
+    const cookieHeader = client.handshake.headers.cookie as
+      | string
+      | string[]
+      | undefined;
     const cookie = Array.isArray(cookieHeader) ? cookieHeader[0] : cookieHeader;
     if (!cookie) {
       return null;

@@ -74,10 +74,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     }
 
     if (exception instanceof Prisma.PrismaClientValidationError) {
-      return { statusCode: HttpStatus.BAD_REQUEST, message: 'Invalid database query' };
+      return {
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Invalid database query',
+      };
     }
 
-    return { statusCode: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Internal server error' };
+    return {
+      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      message: 'Internal server error',
+    };
   }
 
   private mapPrismaError(err: Prisma.PrismaClientKnownRequestError): {
@@ -86,18 +92,36 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   } {
     switch (err.code) {
       case 'P2002':
-        return { statusCode: HttpStatus.CONFLICT, message: 'A record with this value already exists' };
+        return {
+          statusCode: HttpStatus.CONFLICT,
+          message: 'A record with this value already exists',
+        };
       case 'P2025':
-        return { statusCode: HttpStatus.NOT_FOUND, message: 'Record not found' };
+        return {
+          statusCode: HttpStatus.NOT_FOUND,
+          message: 'Record not found',
+        };
       case 'P2003':
-        return { statusCode: HttpStatus.BAD_REQUEST, message: 'Referenced record does not exist' };
+        return {
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Referenced record does not exist',
+        };
       case 'P2014':
-        return { statusCode: HttpStatus.BAD_REQUEST, message: 'Required relation missing' };
+        return {
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Required relation missing',
+        };
       case 'P1001':
-        return { statusCode: HttpStatus.SERVICE_UNAVAILABLE, message: 'Database unavailable' };
+        return {
+          statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+          message: 'Database unavailable',
+        };
       default:
         this.logger.error(`Unhandled Prisma error ${err.code}: ${err.message}`);
-        return { statusCode: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Database error' };
+        return {
+          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+          message: 'Database error',
+        };
     }
   }
 }

@@ -1,5 +1,17 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api";
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+// In the browser: throw immediately if the var wasn't baked in at build time.
+// This is not silent — it crashes the module rather than routing to localhost.
+// During SSR/static generation (typeof window === "undefined") the check is skipped;
+// api.ts is a client-only module and its fetch functions are never called server-side.
+if (typeof window !== "undefined" && !apiBaseUrl) {
+  throw new Error(
+    "[api.ts] NEXT_PUBLIC_API_BASE_URL is not set. " +
+    "Set it in your deployment environment before building for production."
+  );
+}
+
+const API_BASE_URL = apiBaseUrl ?? "http://localhost:4000/api";
 
 const CSRF_COOKIE_NAME = "vendrman_csrf";
 const CSRF_HEADER_NAME = "X-CSRF-Token";
@@ -120,6 +132,7 @@ export type InsiderSignupResponse = {
   instagramFollowed: boolean;
   tiktokFollowed: boolean;
   referralCount: number;
+  foundingPosition: number;
   createdAt: string;
   verifiedAt?: string | null;
   duplicate: boolean;
