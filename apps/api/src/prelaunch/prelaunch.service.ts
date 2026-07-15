@@ -1,14 +1,9 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import {
-  Prisma,
-  PrelaunchInsiderStatus,
-  PrelaunchLeadInterest,
-} from '@prisma/client';
+import { PrelaunchLeadInterest } from '@prisma/client';
 import { MailerService } from '../mailer/mailer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import { CreateInsiderDto } from './dto/create-insider.dto';
-import { CreatePrelaunchLeadDto } from './dto/create-prelaunch-lead.dto';
 
 type LeadContext = {
   ipAddress?: string | null;
@@ -24,70 +19,6 @@ export class PrelaunchService {
     private readonly rateLimitService: RateLimitService,
     private readonly mailerService: MailerService,
   ) {}
-
-  async createLead(input: CreatePrelaunchLeadDto, context?: LeadContext) {
-    await this.enforceLeadRateLimit(context?.ipAddress);
-
-    const email = input.email.trim();
-    const emailNormalized = email.toLowerCase();
-    const interestType = this.normalizeInterest(input.interestType);
-    const source = input.source?.trim() || 'PRELAUNCH_PAGE';
-    const firstName = input.name?.trim().split(/\s+/)[0] || 'INSIDER';
-    const referralCode = await this.generateReferralCode(firstName);
-
-    try {
-      const lead = await this.prisma.prelaunchLead.upsert({
-        where: { emailNormalized },
-        update: {
-          ...(input.name ? { name: input.name } : {}),
-          interestType,
-          source,
-          ipAddress: context?.ipAddress ?? null,
-          userAgent: context?.userAgent ?? null,
-        },
-        create: {
-          email,
-          emailNormalized,
-          name: input.name ?? null,
-          firstName: input.name?.trim().split(/\s+/)[0] ?? '',
-          lastName: input.name?.trim().split(/\s+/).slice(1).join(' ') ?? '',
-          phoneNumber: '',
-          referralCode,
-          interestType,
-          source,
-          ipAddress: context?.ipAddress ?? null,
-          userAgent: context?.userAgent ?? null,
-        },
-      });
-
-      return {
-        id: lead.id,
-        email: lead.email,
-        interestType: lead.interestType,
-        source: lead.source,
-        createdAt: lead.createdAt.toISOString(),
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const existing = await this.prisma.prelaunchLead.findUnique({
-          where: { emailNormalized },
-        });
-        if (existing) {
-          return {
-            id: existing.id,
-            email: existing.email,
-            interestType: existing.interestType,
-            source: existing.source,
-            createdAt: existing.createdAt.toISOString(),
-          };
-        }
-      }
-      throw error;
-    }
-  }
 
   async createInsider(input: CreateInsiderDto, context?: LeadContext) {
     await this.enforceLeadRateLimit(context?.ipAddress);
@@ -198,40 +129,6 @@ export class PrelaunchService {
       });
 
     return this.toInsiderResponse(lead, false, foundingPosition);
-  }
-
-  async findReferral(code: string) {
-    const referralCode = code.trim().toUpperCase();
-    const lead = await this.prisma.prelaunchLead.findUnique({
-      where: { referralCode },
-      select: {
-        firstName: true,
-        userType: true,
-        insiderStatus: true,
-        referralCode: true,
-      },
-    });
-    if (!lead) {
-      return { valid: false, referralCode };
-    }
-    return {
-      valid: true,
-      referralCode: lead.referralCode,
-      referrerFirstName: lead.firstName || 'An Insider',
-      referrerType: lead.userType,
-      referrerVerified: lead.insiderStatus === PrelaunchInsiderStatus.VERIFIED,
-    };
-  }
-
-  private normalizeInterest(value: string | undefined): PrelaunchLeadInterest {
-    if (
-      value === PrelaunchLeadInterest.CREATIVE ||
-      value === PrelaunchLeadInterest.CLIENT ||
-      value === PrelaunchLeadInterest.AGENCY
-    ) {
-      return value;
-    }
-    return PrelaunchLeadInterest.GENERAL;
   }
 
   private async enforceLeadRateLimit(ipAddress?: string | null): Promise<void> {

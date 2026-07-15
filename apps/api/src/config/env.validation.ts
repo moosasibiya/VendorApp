@@ -16,10 +16,6 @@ class EnvironmentVariables {
   @IsString()
   DATABASE_URL!: string;
 
-  // Auth tokens — required for any signed token to work
-  @IsString()
-  AUTH_TOKEN_SECRET!: string;
-
   @IsOptional()
   @IsString()
   RESEND_API_KEY?: string;
@@ -35,19 +31,6 @@ class EnvironmentVariables {
   // PORT is handled at runtime with a default fallback — skip class-validator for it
   PORT?: string;
 
-  // Google OAuth — required if Google login is used
-  @IsOptional()
-  @IsString()
-  GOOGLE_CLIENT_ID?: string;
-
-  @IsOptional()
-  @IsString()
-  GOOGLE_CLIENT_SECRET?: string;
-
-  @IsOptional()
-  @IsString()
-  GOOGLE_OAUTH_REDIRECT_URI?: string;
-
   @IsOptional()
   @IsString()
   UPSTASH_REDIS_REST_URL?: string;
@@ -58,10 +41,7 @@ class EnvironmentVariables {
 }
 
 // Always required in every environment
-const REQUIRED_ENV_VARS: (keyof NodeJS.ProcessEnv)[] = [
-  'DATABASE_URL',
-  'AUTH_TOKEN_SECRET',
-];
+const REQUIRED_ENV_VARS: (keyof NodeJS.ProcessEnv)[] = ['DATABASE_URL'];
 
 // Required in production — missing any of these at startup is a misconfiguration,
 // not a runtime error to be swallowed silently.
@@ -81,14 +61,6 @@ export function validateEnv(): void {
     throw new Error(
       `Missing required environment variables: ${missing.join(', ')}\n` +
         `Copy apps/api/.env.example to apps/api/.env and fill in the values.`,
-    );
-  }
-
-  const authTokenSecret = process.env.AUTH_TOKEN_SECRET?.trim();
-  if (authTokenSecret && authTokenSecret.length < 32) {
-    throw new Error(
-      'AUTH_TOKEN_SECRET must be at least 32 characters. ' +
-        'Generate one with: openssl rand -hex 32',
     );
   }
 
