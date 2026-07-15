@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter';
+import { getCsrfCookieName } from './security/csrf.controller';
 
 loadEnvironment();
 validateEnv();
@@ -91,10 +92,7 @@ export function configureApp(app: INestApplication): void {
     next();
   });
 
-  const authCookieName =
-    process.env.AUTH_COOKIE_NAME?.trim() || 'vendrman_auth';
-  const csrfCookieName =
-    process.env.CSRF_COOKIE_NAME?.trim() || 'vendrman_csrf';
+  const csrfCookieName = getCsrfCookieName();
   app.use((request: Request, response: Response, next: NextFunction) => {
     if (isSafeHttpMethod(request.method)) {
       next();
@@ -102,11 +100,6 @@ export function configureApp(app: INestApplication): void {
     }
 
     const cookies = parseCookies(request.headers.cookie);
-    if (!cookies[authCookieName]) {
-      next();
-      return;
-    }
-
     const csrfCookieToken = cookies[csrfCookieName];
     const csrfHeaderRaw = request.headers['x-csrf-token'];
     const csrfHeaderToken = Array.isArray(csrfHeaderRaw)
