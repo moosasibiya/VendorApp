@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsNumber, IsOptional, Min } from 'class-validator';
 import { OnboardingFeeModel } from '@vendorapp/shared';
 import { IsEnum } from 'class-validator';
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, createInsiderSignup, type InsiderSignupResponse } from "@/lib/api";
 import { useScrollReveal } from "./useScrollReveal";
+import { VENDR_REF_KEY } from "@/app/(landing)/insider/[code]/page";
 
 type FormState = "idle" | "loading" | "success" | "error";
 type UserType = "CLIENT" | "ARTIST";
@@ -119,6 +120,7 @@ export function VendrSignup() {
   const [signupResult, setSignupResult] = useState<InsiderSignupResponse | null>(null);
   const [form, setForm] = useState<FormData>({ firstName: "", lastName: "", email: "", phoneNumber: "", role: "" });
   const [dropOpen, setDropOpen] = useState(false);
+  const [referralCode, setReferralCode] = useState<string | null>(null);
   const dropRef = useRef<HTMLDivElement>(null);
   const dropTriggerId = "vd-role-btn";
   const dropLabelId = "vd-role-label";
@@ -126,6 +128,19 @@ export function VendrSignup() {
 
   const eyebrowRef = useScrollReveal<HTMLSpanElement>();
   const formWrapRef = useScrollReveal<HTMLDivElement>();
+
+  // Read referral code from localStorage (written by /insider/[code] page).
+  // localStorage doesn't exist during SSR, so this can only run here, not
+  // during render.
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(VENDR_REF_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (stored) setReferralCode(stored.toUpperCase());
+    } catch {
+      // localStorage unavailable — proceed without referral
+    }
+  }, []);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -187,16 +202,21 @@ export function VendrSignup() {
         email: form.email.trim().toLowerCase(),
         phoneNumber: form.phoneNumber.trim(),
         userType: apiUserType,
+        ...(referralCode ? { referredBy: referralCode } : {}),
       });
       setSignupResult(result);
       setStatus("success");
       window.dispatchEvent(new CustomEvent("vendr:insider-signup"));
+
+      // Clear stored referral code after a successful signup
+      try { localStorage.removeItem(VENDR_REF_KEY); } catch { /* ignore */ }
+
       const redirectParams = new URLSearchParams({
         code: result.referralCode,
         link: result.inviteLink,
         name: form.firstName.trim(),
-        num: String(result.referralCount ?? 42),
-        role: apiUserType ?? "ARTIST",
+        num: String(result.foundingPosition),
+        role: apiUserType,
         ...(result.duplicate ? { dup: "1" } : {}),
       });
       router.push(`/confirmed?${redirectParams.toString()}`);
@@ -306,8 +326,8 @@ export function VendrSignup() {
 
                 <div style={{ display: "flex", justifyContent: "center", marginTop: 18 }}>
                   <button
-                    type={canSubmit ? "submit" : "button"}
-                    onClick={!canSubmit ? () => router.push("/confirmed?code=VENDR-001&link=https%3A%2F%2Fvendr.studio%2Fr%2FVENDR-001&name=Preview&num=42&role=ARTIST") : undefined}
+                    type="submit"
+                    disabled={!canSubmit}
                     className="v-btn v-btn-grad"
                     style={{ width: "100%", justifyContent: "center" }}
                   >

@@ -34,7 +34,9 @@ export class AuditService {
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
-        this.logger.error(`Booking audit log failed for ${params.bookingId}: ${message}`);
+        this.logger.error(
+          `Booking audit log failed for ${params.bookingId}: ${message}`,
+        );
       });
   }
 

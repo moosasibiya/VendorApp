@@ -5,7 +5,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UserRole } from '@vendorapp/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { ALLOW_INCOMPLETE_ONBOARDING_KEY } from './allow-incomplete-onboarding.decorator';
 import { UsersStore } from './users.store';
@@ -78,23 +77,23 @@ export class OnboardingCompleteGuard implements CanActivate {
     }
 
     switch (role) {
-      case UserRole.ARTIST: {
+      case 'ARTIST': {
         const artistProfile = await this.prisma.artist.findFirst({
           where: { userId },
           select: { onboardingCompleted: true },
         });
         return Boolean(artistProfile?.onboardingCompleted);
       }
-      case UserRole.AGENCY: {
+      case 'AGENCY': {
         const agency = await this.prisma.agency.findUnique({
           where: { ownerId: userId },
           select: { id: true },
         });
         return Boolean(agency);
       }
-      case UserRole.ADMIN:
+      case 'ADMIN':
         return true;
-      case UserRole.CLIENT:
+      case 'CLIENT':
       default:
         return false;
     }

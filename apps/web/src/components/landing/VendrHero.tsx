@@ -16,14 +16,6 @@ export function VendrHero() {
       {/* Glow orb */}
       <div className="v-glow" aria-hidden="true" />
 
-      {/* Eyebrow */}
-      <span
-        className="v-eyebrow v-anim"
-        style={{ "--d": ".5s" } as CSSProperties}
-      >
-        Launching 01 · 07 · 2026
-      </span>
-
       {/* Headline */}
       <h1 aria-label="Before the light, there is darkness.">
         <span className="v-line">
@@ -48,8 +40,8 @@ export function VendrHero() {
 
       {/* CTAs */}
       <div
-        className="v-anim"
-        style={{ display: "flex", gap: 14, flexWrap: "wrap", justifyContent: "center", marginTop: 40, "--d": "1.45s" } as CSSProperties}
+        className="v-hero-actions v-anim"
+        style={{ "--d": "1.45s" } as CSSProperties}
       >
         <a
           href="#join"
@@ -57,7 +49,7 @@ export function VendrHero() {
           className="v-btn v-btn-outline"
         >
           I want to book creatives
-          <span className="v-arr" aria-hidden="true">→</span>
+          <span className="v-arr" aria-hidden="true">-&gt;</span>
         </a>
         <a
           href="#join"
@@ -65,7 +57,7 @@ export function VendrHero() {
           className="v-btn v-btn-ghost"
         >
           I am a creative
-          <span className="v-arr" aria-hidden="true">→</span>
+          <span className="v-arr" aria-hidden="true">-&gt;</span>
         </a>
       </div>
 
