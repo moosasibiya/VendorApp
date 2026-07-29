@@ -49,6 +49,13 @@ const REQUIRED_IN_PRODUCTION: (keyof NodeJS.ProcessEnv)[] = [
   'WEB_ORIGIN', // invite links and email redirects point here
   'RESEND_API_KEY', // transactional email
   'EMAIL_FROM', // sender address
+  // Without these, RateLimitService silently falls back to a process-local
+  // in-memory limiter — the only defense on the one public write endpoint
+  // (POST /prelaunch/insiders) — which doesn't hold up under horizontal
+  // scaling. Deployment topology isn't pinned down yet, so this is enforced
+  // unconditionally rather than assumed safe.
+  'UPSTASH_REDIS_REST_URL',
+  'UPSTASH_REDIS_REST_TOKEN',
 ];
 
 export function validateEnv(): void {
