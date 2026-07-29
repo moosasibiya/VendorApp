@@ -302,4 +302,284 @@ describe('Prelaunch (e2e)', () => {
 
     expect(throttled).toBe(true);
   });
+
+  // ─── Referral crediting ──────────────────────────────────────────────────
+
+  it('credits the referrer exactly once for a valid referral', async () => {
+    const referrerEmail = uniqueEmail('referrer-credit');
+    const { agent: referrerAgent, csrfToken: referrerCsrf } =
+      await agentWithCsrfToken(app);
+    const referrerSignup = await referrerAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', referrerCsrf)
+      .send({
+        firstName: 'Referrer',
+        lastName: 'One',
+        email: referrerEmail,
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+    const referralCode = referrerSignup.body.data.referralCode as string;
+
+    const { agent: referredAgent, csrfToken: referredCsrf } =
+      await agentWithCsrfToken(app);
+    await referredAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', referredCsrf)
+      .send({
+        firstName: 'Referred',
+        lastName: 'Person',
+        email: uniqueEmail('referred'),
+        phoneNumber: '0821234568',
+        userType: 'CLIENT',
+        referredBy: referralCode,
+      })
+      .expect(201);
+
+    const referrerRow = await prisma.prelaunchLead.findUniqueOrThrow({
+      where: { email: referrerEmail },
+    });
+    expect(referrerRow.referralCount).toBe(1);
+    expect(referrerRow.referralCreditedAt).not.toBeNull();
+  });
+
+  it('does not double-credit the referrer when the referred signup is retried as a duplicate', async () => {
+    const referrerEmail = uniqueEmail('referrer-retry');
+    const { agent: referrerAgent, csrfToken: referrerCsrf } =
+      await agentWithCsrfToken(app);
+    const referrerSignup = await referrerAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', referrerCsrf)
+      .send({
+        firstName: 'Referrer',
+        lastName: 'Retry',
+        email: referrerEmail,
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+    const referralCode = referrerSignup.body.data.referralCode as string;
+
+    const referredIp = freshIp();
+    const { agent: referredAgent, csrfToken: referredCsrf } =
+      await agentWithCsrfToken(app);
+    const payload = {
+      firstName: 'Referred',
+      lastName: 'Retry',
+      email: uniqueEmail('referred-retry'),
+      phoneNumber: '0821234568',
+      userType: 'CLIENT' as const,
+      referredBy: referralCode,
+    };
+
+    const first = await referredAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', referredIp)
+      .set('X-CSRF-Token', referredCsrf)
+      .send(payload)
+      .expect(201);
+    expect(first.body.data.duplicate).toBe(false);
+
+    // Same person, same referral code, resubmitted — the existing duplicate
+    // branch handles this and must not touch the referrer's count again.
+    const second = await referredAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', referredIp)
+      .set('X-CSRF-Token', referredCsrf)
+      .send(payload)
+      .expect(201);
+    expect(second.body.data.duplicate).toBe(true);
+
+    const referrerRow = await prisma.prelaunchLead.findUniqueOrThrow({
+      where: { email: referrerEmail },
+    });
+    expect(referrerRow.referralCount).toBe(1);
+  });
+
+  it('credits the referrer exactly once even when the same referred email signs up concurrently', async () => {
+    const referrerEmail = uniqueEmail('referrer-concurrent-dup');
+    const { agent: referrerAgent, csrfToken: referrerCsrf } =
+      await agentWithCsrfToken(app);
+    const referrerSignup = await referrerAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', referrerCsrf)
+      .send({
+        firstName: 'Referrer',
+        lastName: 'Concurrent',
+        email: referrerEmail,
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+    const referralCode = referrerSignup.body.data.referralCode as string;
+
+    const referredEmail = uniqueEmail('referred-concurrent-dup');
+    const referredIp = freshIp();
+    const { agent: referredAgent, csrfToken: referredCsrf } =
+      await agentWithCsrfToken(app);
+    const payload = {
+      firstName: 'Referred',
+      lastName: 'Concurrent',
+      email: referredEmail,
+      phoneNumber: '0821234568',
+      userType: 'CLIENT' as const,
+      referredBy: referralCode,
+    };
+
+    // Real concurrency, not sequential awaits: both requests are in flight
+    // against the same running Postgres instance at once, which is the only
+    // way to exercise the unique-constraint race this test targets.
+    const [a, b] = await Promise.all([
+      referredAgent
+        .post('/api/prelaunch/insiders')
+        .set('X-Forwarded-For', referredIp)
+        .set('X-CSRF-Token', referredCsrf)
+        .send(payload),
+      referredAgent
+        .post('/api/prelaunch/insiders')
+        .set('X-Forwarded-For', referredIp)
+        .set('X-CSRF-Token', referredCsrf)
+        .send(payload),
+    ]);
+
+    // Both requests must resolve cleanly — one as the winner, one as a
+    // duplicate — never a crash and never two distinct rows for one email.
+    expect([a.status, b.status].sort()).toEqual([201, 201]);
+    const duplicateFlags = [
+      a.body.data.duplicate,
+      b.body.data.duplicate,
+    ].sort();
+    expect(duplicateFlags).toEqual([false, true]);
+
+    const referredRows = await prisma.prelaunchLead.findMany({
+      where: { emailNormalized: referredEmail.toLowerCase() },
+    });
+    expect(referredRows).toHaveLength(1);
+
+    const referrerRow = await prisma.prelaunchLead.findUniqueOrThrow({
+      where: { email: referrerEmail },
+    });
+    expect(referrerRow.referralCount).toBe(1);
+  });
+
+  it('credits a referrer exactly once per distinct referral under concurrent load', async () => {
+    const referrerEmail = uniqueEmail('referrer-fanout');
+    const { agent: referrerAgent, csrfToken: referrerCsrf } =
+      await agentWithCsrfToken(app);
+    const referrerSignup = await referrerAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', referrerCsrf)
+      .send({
+        firstName: 'Referrer',
+        lastName: 'Fanout',
+        email: referrerEmail,
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+    const referralCode = referrerSignup.body.data.referralCode as string;
+
+    const concurrentSignups = 6;
+    const results = await Promise.all(
+      Array.from({ length: concurrentSignups }, async (_, index) => {
+        const { agent, csrfToken } = await agentWithCsrfToken(app);
+        return agent
+          .post('/api/prelaunch/insiders')
+          .set('X-Forwarded-For', freshIp())
+          .set('X-CSRF-Token', csrfToken)
+          .send({
+            firstName: 'Fan',
+            lastName: `Out${index}`,
+            email: uniqueEmail(`fanout-${index}`),
+            phoneNumber: '0821234568',
+            userType: 'CLIENT',
+            referredBy: referralCode,
+          });
+      }),
+    );
+
+    expect(results.every((r) => r.status === 201)).toBe(true);
+
+    const referrerRow = await prisma.prelaunchLead.findUniqueOrThrow({
+      where: { email: referrerEmail },
+    });
+    expect(referrerRow.referralCount).toBe(concurrentSignups);
+  });
+
+  it('moves a referrer ahead of an earlier signup once credited', async () => {
+    const { agent: earlyAgent, csrfToken: earlyCsrf } =
+      await agentWithCsrfToken(app);
+    await earlyAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', earlyCsrf)
+      .send({
+        firstName: 'Early',
+        lastName: 'Signup',
+        email: uniqueEmail('early-position'),
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+
+    const { agent: laterAgent, csrfToken: laterCsrf } =
+      await agentWithCsrfToken(app);
+    const laterEmail = uniqueEmail('later-position');
+    const laterSignup = await laterAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', laterCsrf)
+      .send({
+        firstName: 'Later',
+        lastName: 'Signup',
+        email: laterEmail,
+        phoneNumber: '0821234568',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+    const laterCode = laterSignup.body.data.referralCode as string;
+
+    // Tied on referralCount (both 0), so the earlier signup ranks first.
+    expect(laterSignup.body.data.foundingPosition).toBe(2);
+
+    const { agent: referredAgent, csrfToken: referredCsrf } =
+      await agentWithCsrfToken(app);
+    await referredAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', referredCsrf)
+      .send({
+        firstName: 'Referred',
+        lastName: 'ByLater',
+        email: uniqueEmail('referred-by-later'),
+        phoneNumber: '0821234569',
+        userType: 'CLIENT',
+        referredBy: laterCode,
+      })
+      .expect(201);
+
+    // Resubmit the later signup (duplicate path) to read its now-current
+    // position after being credited with one referral.
+    const laterAgain = await laterAgent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', laterCsrf)
+      .send({
+        firstName: 'Later',
+        lastName: 'Signup',
+        email: laterEmail,
+        phoneNumber: '0821234568',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+
+    expect(laterAgain.body.data.duplicate).toBe(true);
+    expect(laterAgain.body.data.foundingPosition).toBe(1);
+  });
 });
