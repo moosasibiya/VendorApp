@@ -83,6 +83,12 @@ export function configureApp(app: INestApplication): void {
       'Permissions-Policy',
       'camera=(), microphone=(), geolocation=()',
     );
+    // Every route in this API returns either a JSON body or (AppController's root
+    // route only) a bare string, which Express content-types as text/html with
+    // nothing in the body that loads or executes — so a blanket 'none' policy is
+    // safe repo-wide. Verified: grepped every controller (5 routes total), none
+    // render a templated HTML view, serve a docs UI, or issue a redirect.
+    response.setHeader('Content-Security-Policy', "default-src 'none'");
     if (process.env.NODE_ENV === 'production') {
       response.setHeader(
         'Strict-Transport-Security',
