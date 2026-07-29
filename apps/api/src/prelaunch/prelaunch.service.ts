@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { PrelaunchLeadInterest } from '@prisma/client';
+import { Prisma, PrelaunchLead, PrelaunchLeadInterest } from '@prisma/client';
 import { MailerService } from '../mailer/mailer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
@@ -8,6 +8,14 @@ import { CreateInsiderDto } from './dto/create-insider.dto';
 type LeadContext = {
   ipAddress?: string | null;
   userAgent?: string | null;
+};
+
+// Minimal structural type satisfied by both PrismaService and a $transaction
+// callback's tx client, so computeFoundingPosition can run on either.
+type LeadRankClient = {
+  prelaunchLead: {
+    count: (args: { where: Prisma.PrelaunchLeadWhereInput }) => Promise<number>;
+  };
 };
 
 @Injectable()
@@ -58,33 +66,21 @@ export class PrelaunchService {
       where: { emailNormalized: email },
     });
     if (existing) {
-      // Approximate founding position: count insiders created at or before this record
-      const foundingPosition = await this.prisma.prelaunchLead.count({
-        where: {
-          source: 'INSIDER_PROGRAMME',
-          createdAt: { lte: existing.createdAt },
-        },
-      });
-      return this.toInsiderResponse(
-        existing,
-        true,
-        Math.max(1, foundingPosition),
-      );
+      return this.toDuplicateResponse(existing);
     }
 
     const referralCode = await this.generateReferralCode(input.firstName);
 
-    // Count existing insiders and create the new record in a single transaction.
-    // Founding position = count-before-insert + 1.
-    // Note: under PostgreSQL READ COMMITTED (the default), two concurrent transactions
-    // could observe the same count and receive the same position. For a cosmetic
-    // prelaunch display this is an acceptable tradeoff; add a sequence column if
-    // strict uniqueness becomes a requirement.
-    const { lead, foundingPosition } = await this.prisma.$transaction(
-      async (tx) => {
-        const count = await tx.prelaunchLead.count({
-          where: { source: 'INSIDER_PROGRAMME' },
-        });
+    let lead: PrelaunchLead;
+    let foundingPosition: number;
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        // The email/emailNormalized unique constraint is what makes this whole
+        // operation idempotent under concurrency: two simultaneous signups for
+        // the same address race here, and only one create() can ever succeed.
+        // Referral crediting below only ever runs for the winner (the loser
+        // throws and is handled in the catch block), so a retried or duplicate
+        // request can never credit a referrer twice.
         const newLead = await tx.prelaunchLead.create({
           data: {
             email,
@@ -96,6 +92,11 @@ export class PrelaunchService {
             userType: input.userType,
             referralCode,
             referredBy: referredBy ?? null,
+            // Marks this signup's referral bonus as already applied. This row
+            // is only ever created once (guarded by the unique constraint
+            // above), so there's no future path that re-runs this block for
+            // the same lead and credits its referrer a second time.
+            referralCreditedAt: referrer ? new Date() : null,
             interestType:
               input.userType === 'ARTIST'
                 ? PrelaunchLeadInterest.CREATIVE
@@ -105,9 +106,44 @@ export class PrelaunchService {
             userAgent: context?.userAgent ?? null,
           },
         });
-        return { lead: newLead, foundingPosition: count + 1 };
-      },
-    );
+
+        if (referrer) {
+          // Single atomic statement: referralCount always increments by
+          // exactly one; referralCreditedAt is populated only the first time
+          // (COALESCE leaves an existing value untouched). A plain
+          // `col = col + 1` UPDATE is row-locked for its duration by Postgres
+          // regardless of isolation level, so concurrent referrals of the same
+          // person can't lose an update the way a read-then-write in
+          // application code could.
+          await tx.$executeRaw`
+            UPDATE "prelaunch_leads"
+            SET "referralCount" = "referralCount" + 1,
+                "referralCreditedAt" = COALESCE("referralCreditedAt", NOW())
+            WHERE id = ${referrer.id}
+          `;
+        }
+
+        const position = await this.computeFoundingPosition(tx, newLead);
+        return { lead: newLead, foundingPosition: position };
+      });
+      lead = result.lead;
+      foundingPosition = result.foundingPosition;
+    } catch (error) {
+      if (this.isUniqueEmailViolation(error)) {
+        // Lost a create-vs-create race against a concurrent request for this
+        // exact email. The other request's insert won and the whole
+        // transaction here rolled back (nothing was credited) — fall back to
+        // the same duplicate response the early-return above would have given
+        // if it had seen that row in time.
+        const winner = await this.prisma.prelaunchLead.findUnique({
+          where: { emailNormalized: email },
+        });
+        if (winner) {
+          return this.toDuplicateResponse(winner);
+        }
+      }
+      throw error;
+    }
 
     const inviteLink = this.buildInviteLink(lead.referralCode);
 
@@ -129,6 +165,51 @@ export class PrelaunchService {
       });
 
     return this.toInsiderResponse(lead, false, foundingPosition);
+  }
+
+  private async toDuplicateResponse(existing: PrelaunchLead) {
+    const foundingPosition = await this.computeFoundingPosition(
+      this.prisma,
+      existing,
+    );
+    return this.toInsiderResponse(existing, true, foundingPosition);
+  }
+
+  // foundingPosition is never stored — it's a live rank, recomputed on every
+  // read from (referralCount DESC, createdAt ASC, id ASC): most-referrals-first,
+  // ties broken by signup order and then by id for full determinism. A referral
+  // credit therefore moves its referrer up the list the next time their
+  // position is computed, with no separate "recalculate everyone" step needed.
+  private async computeFoundingPosition(
+    client: LeadRankClient,
+    lead: { referralCount: number; createdAt: Date; id: string },
+  ): Promise<number> {
+    const ahead = await client.prelaunchLead.count({
+      where: {
+        source: 'INSIDER_PROGRAMME',
+        OR: [
+          { referralCount: { gt: lead.referralCount } },
+          {
+            referralCount: lead.referralCount,
+            createdAt: { lt: lead.createdAt },
+          },
+          {
+            referralCount: lead.referralCount,
+            createdAt: lead.createdAt,
+            id: { lt: lead.id },
+          },
+        ],
+      },
+    });
+    return ahead + 1;
+  }
+
+  private isUniqueEmailViolation(error: unknown): boolean {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+    if (error.code !== 'P2002') return false;
+    const target = (error.meta as { target?: unknown } | undefined)?.target;
+    const fields = Array.isArray(target) ? target : [target];
+    return fields.some((f) => f === 'email' || f === 'emailNormalized');
   }
 
   private async enforceLeadRateLimit(ipAddress?: string | null): Promise<void> {
