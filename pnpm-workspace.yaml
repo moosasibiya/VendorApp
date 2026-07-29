@@ -14,3 +14,13 @@ overrides:
   ws: "8.18.3"
   esbuild: "0.28.1"
   postcss: "8.5.19"
+  # GHSA-v2hh-gcrm-f6hx: host confusion via literal backslash authority delimiter.
+  # 3.1.4 is the latest release on the same 3.x line as the resolved 3.1.3 (ajv's
+  # transitive pin) — no major bump, so this is a same-line patch, not a forced jump.
+  fast-uri: "3.1.4"
+  # GHSA-f88m-g3jw-g9cj: inherited libvips CVEs. next@16.2.12 still resolves
+  # sharp@0.34.5 on its own; 0.35.0 is one minor step up, not a major bump, and
+  # this is the one production-relevant path of the three findings pnpm audit
+  # reported (sharp ships with next's image optimizer, unlike the two devDependency
+  # advisories below).
+  sharp: "^0.35.0"
