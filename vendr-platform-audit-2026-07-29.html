@@ -1,0 +1,627 @@
+<title>Vendr Platform Audit — July 2026</title>
+<style>
+  :root {
+    --bg: #0a0f12;
+    --panel: #111a1e;
+    --panel-2: #162024;
+    --line: rgba(196,228,224,.14);
+    --line-soft: rgba(196,228,224,.07);
+    --text: #eef6f4;
+    --text-body: #c7d6d4;
+    --text-dim: #7f9997;
+    --accent: #55c7c2;
+    --accent-strong: #8fe3de;
+    --accent-wash: rgba(85,199,194,.13);
+    --positive: #5fbf8f;
+    --positive-wash: rgba(95,191,143,.13);
+    --sev-critical: #ef5a5f;
+    --sev-critical-wash: rgba(239,90,95,.14);
+    --sev-high: #f2994a;
+    --sev-high-wash: rgba(242,153,74,.14);
+    --sev-medium: #e0b23f;
+    --sev-medium-wash: rgba(224,178,63,.14);
+    --sev-low: #6fa3e8;
+    --sev-low-wash: rgba(111,163,232,.14);
+    --sev-info: #7f9997;
+    --sev-info-wash: rgba(127,153,151,.12);
+    --font-display: ui-monospace, "Cascadia Code", "SF Mono", Consolas, "Roboto Mono", "Liberation Mono", monospace;
+    --font-body: -apple-system, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+  }
+  :root[data-theme="light"] {
+    --bg: #f4f8f7;
+    --panel: #ffffff;
+    --panel-2: #eaf1ef;
+    --line: rgba(15,40,38,.13);
+    --line-soft: rgba(15,40,38,.06);
+    --text: #0e1b1a;
+    --text-body: #334b48;
+    --text-dim: #647c79;
+    --accent: #0f8f89;
+    --accent-strong: #0c716c;
+    --accent-wash: rgba(15,143,137,.10);
+    --positive: #1f8f66;
+    --positive-wash: rgba(31,143,102,.10);
+    --sev-critical: #c92f36;
+    --sev-critical-wash: rgba(201,47,54,.09);
+    --sev-high: #b4650f;
+    --sev-high-wash: rgba(180,101,15,.09);
+    --sev-medium: #93700a;
+    --sev-medium-wash: rgba(147,112,10,.10);
+    --sev-low: #2d5fad;
+    --sev-low-wash: rgba(45,95,173,.09);
+    --sev-info: #5b706e;
+    --sev-info-wash: rgba(91,112,110,.09);
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f4f8f7;
+      --panel: #ffffff;
+      --panel-2: #eaf1ef;
+      --line: rgba(15,40,38,.13);
+      --line-soft: rgba(15,40,38,.06);
+      --text: #0e1b1a;
+      --text-body: #334b48;
+      --text-dim: #647c79;
+      --accent: #0f8f89;
+      --accent-strong: #0c716c;
+      --accent-wash: rgba(15,143,137,.10);
+      --positive: #1f8f66;
+      --positive-wash: rgba(31,143,102,.10);
+      --sev-critical: #c92f36;
+      --sev-critical-wash: rgba(201,47,54,.09);
+      --sev-high: #b4650f;
+      --sev-high-wash: rgba(180,101,15,.09);
+      --sev-medium: #93700a;
+      --sev-medium-wash: rgba(147,112,10,.10);
+      --sev-low: #2d5fad;
+      --sev-low-wash: rgba(45,95,173,.09);
+      --sev-info: #5b706e;
+      --sev-info-wash: rgba(91,112,110,.09);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text-body);
+    font-family: var(--font-body);
+    line-height: 1.6;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-wash); color: var(--text); }
+
+  a { color: var(--accent); text-decoration-color: var(--accent-wash); }
+  a:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent-strong); outline-offset: 3px; border-radius: 3px;
+  }
+
+  .wrap { max-width: 800px; margin: 0 auto; padding: 0 24px 120px; }
+
+  header.masthead {
+    border-bottom: 1px solid var(--line);
+    padding: 56px 0 32px;
+    margin-bottom: 40px;
+  }
+  .eyebrow {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 22px; height: 1px;
+    background: var(--accent);
+    display: inline-block;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -.02em;
+    font-size: clamp(30px, 5vw, 45px);
+    line-height: 1.08;
+    margin: 16px 0 12px;
+    color: var(--text);
+    text-wrap: balance;
+  }
+  .dek {
+    font-size: 16.5px;
+    color: var(--text-dim);
+    max-width: 62ch;
+    margin: 0 0 22px;
+  }
+  .meta-row {
+    display: flex; flex-wrap: wrap; gap: 18px 24px;
+    font-size: 12.5px; color: var(--text-dim);
+    font-family: var(--font-display);
+    padding-top: 18px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .meta-row b { color: var(--text-body); font-weight: 600; }
+
+  nav.jump {
+    display: flex; flex-wrap: wrap; gap: 8px 6px;
+    margin-top: 22px;
+  }
+  nav.jump a {
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--text-dim);
+    text-decoration: none;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 100px;
+    transition: color .15s ease, border-color .15s ease, background .15s ease;
+  }
+  nav.jump a:hover { color: var(--text); border-color: var(--accent); background: var(--accent-wash); }
+
+  section.block { margin: 64px 0; scroll-margin-top: 24px; }
+  .block-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+  .block-num { font-family: var(--font-display); font-size: 12.5px; color: var(--text-dim); }
+  h2 {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+  }
+  .block-intro { color: var(--text-dim); font-size: 15px; max-width: 68ch; margin: 10px 0 26px; }
+
+  h3.sub {
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--text-dim);
+    margin: 30px 0 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  h3.sub::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  /* ---------- Executive summary ---------- */
+  .exec-callout {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 26px 28px;
+  }
+  .exec-callout p { margin: 0 0 12px; font-size: 15.5px; }
+  .exec-callout p:last-child { margin-bottom: 0; }
+  .exec-callout strong { color: var(--text); }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin: 26px 0 0;
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--stat-color, var(--line));
+    border-radius: 8px;
+    padding: 14px 10px;
+    text-align: center;
+  }
+  .stat .n {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text);
+    display: block;
+  }
+  .stat .l {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    display: block;
+  }
+  @media (max-width: 640px) {
+    .stat-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  /* ---------- Branch graph ---------- */
+  .branch-panel {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 24px 26px 22px;
+    margin-top: 18px;
+  }
+  .branch-panel .bp-head {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .branch-panel .bp-head::before { content: "⎇"; font-size: 15px; }
+  .branch-panel .bp-lede { color: var(--text-body); font-size: 14.5px; margin: 6px 0 20px; max-width: 60ch; }
+
+  .bg-rail { position: relative; padding-left: 26px; }
+  .bg-rail::before {
+    content: "";
+    position: absolute; left: 4px; top: 8px; bottom: 8px; width: 2px;
+    background: var(--line);
+  }
+  .bg-rail.local::before { background: var(--accent); opacity: .35; }
+  .bg-commit { position: relative; padding: 7px 0; }
+  .bg-commit::before {
+    content: "";
+    position: absolute; left: -26px; top: 13px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--panel);
+  }
+  .bg-commit.dim::before { background: var(--text-dim); }
+  .bg-commit.collapsed::before { background: transparent; border: 1px dashed var(--text-dim); width: 7px; height: 7px; }
+  .bg-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 10px; }
+  .bg-hash { font-family: var(--font-display); font-size: 12.5px; color: var(--accent-strong); background: var(--panel-2); padding: 1px 6px; border-radius: 4px; }
+  .bg-msg { font-size: 13.5px; color: var(--text-body); }
+  .bg-collapsed-msg { font-size: 12.5px; color: var(--text-dim); font-style: italic; }
+  .bg-date { font-family: var(--font-display); font-size: 11.5px; color: var(--text-dim); margin-left: auto; white-space: nowrap; }
+  .bg-tag {
+    font-family: var(--font-display); font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--accent); background: var(--accent-wash); padding: 1px 7px; border-radius: 100px; font-weight: 700;
+  }
+  .bg-tag.origin-tag { color: var(--text-dim); background: var(--panel-2); }
+
+  .bg-gap {
+    position: relative;
+    margin: 4px 0 4px 26px;
+    padding: 10px 0 10px 0;
+    border-left: 2px dashed var(--line);
+    margin-left: -22px;
+    padding-left: 26px;
+  }
+  .bg-gap span {
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    color: var(--sev-high);
+    background: var(--sev-high-wash);
+    padding: 4px 10px;
+    border-radius: 100px;
+    display: inline-block;
+  }
+
+  /* ---------- Findings ---------- */
+  .finding {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--sev-color, var(--line));
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+  }
+  .finding-top {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin-bottom: 6px;
+  }
+  .chip {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 4px;
+    color: var(--sev-color);
+    background: var(--sev-wash);
+  }
+  .finding-title { color: var(--text); font-weight: 600; font-size: 15.5px; font-family: var(--font-body); }
+  .finding-loc {
+    font-family: var(--font-display);
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .finding p { margin: 6px 0 0; font-size: 14.5px; color: var(--text-body); }
+  .finding p.verify { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 13px; color: var(--text-dim); }
+  .finding p.verify b { color: var(--text-body); }
+
+  .finding.crit  { --sev-color: var(--sev-critical); --sev-wash: var(--sev-critical-wash); }
+  .finding.high  { --sev-color: var(--sev-high);     --sev-wash: var(--sev-high-wash); }
+  .finding.med   { --sev-color: var(--sev-medium);   --sev-wash: var(--sev-medium-wash); }
+  .finding.low   { --sev-color: var(--sev-low);      --sev-wash: var(--sev-low-wash); }
+  .finding.info  { --sev-color: var(--sev-info);     --sev-wash: var(--sev-info-wash); }
+
+  /* ---------- Done well ---------- */
+  .well {
+    background: var(--positive-wash);
+    border: 1px solid color-mix(in srgb, var(--positive) 35%, transparent);
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-top: 22px;
+  }
+  .well h4 {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-size: 12px;
+    color: var(--positive);
+    margin: 0 0 10px;
+  }
+  .well ul { margin: 0; padding-left: 18px; }
+  .well li { font-size: 14px; margin-bottom: 6px; color: var(--text-body); }
+  .well li:last-child { margin-bottom: 0; }
+  .well code, .finding code, .exec-callout code, .branch-panel code, .block-intro code {
+    font-family: var(--font-display);
+    font-size: .88em;
+    background: var(--panel-2);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--text);
+  }
+
+  /* ---------- Compact list (also-noted / missing) ---------- */
+  .note-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-top: 8px;
+  }
+  @media (max-width: 640px) { .note-grid { grid-template-columns: 1fr; } }
+  .note-item {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .note-item .t {
+    font-family: var(--font-display);
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .note-item .t::before {
+    content: "";
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--sev-low);
+    flex-shrink: 0;
+  }
+  .note-item p { margin: 6px 0 0 15px; font-size: 13.5px; color: var(--text-dim); }
+
+  /* ---------- Roadmap ---------- */
+  .roadmap { display: grid; gap: 14px; margin-top: 8px; }
+  .phase {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    gap: 18px;
+  }
+  .phase.first { border-color: var(--accent); }
+  @media (max-width: 600px) { .phase { grid-template-columns: 1fr; gap: 6px; } }
+  .phase .when {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    font-size: 12.5px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .phase ul { margin: 0; padding-left: 18px; }
+  .phase li { font-size: 14.5px; margin-bottom: 6px; }
+  .phase li:last-child { margin-bottom: 0; }
+
+  footer {
+    margin-top: 70px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--text-dim);
+    font-family: var(--font-display);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    section.block { animation: rise .5s ease both; }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">Internal engineering review — backend pass</div>
+    <h1>Vendr Platform Audit</h1>
+    <p class="dek">Scoped to the backend this time, at your request. What's running under <code>apps/api</code> today is a genuinely different system than two weeks ago — and the most consequential finding isn't in the code at all.</p>
+    <div class="meta-row">
+      <span><b>Scope</b> apps/api (backend) · cross-checked against apps/web's contract</span>
+      <span><b>Date</b> 2026‑07‑29</span>
+      <span><b>Branch</b> chore/ui-driven-cleanup</span>
+      <span><b>Method</b> static read-through + live CI/audit verification, no dynamic pentest</span>
+    </div>
+    <nav class="jump">
+      <a href="#summary">Summary</a>
+      <a href="#branch">State of the branch</a>
+      <a href="#changed">What changed</a>
+      <a href="#backend">Backend logic &amp; data</a>
+      <a href="#infra">Dependencies, CI &amp; docs</a>
+      <a href="#roadmap">Priority order</a>
+    </nav>
+  </header>
+
+  <section class="block" id="summary">
+    <div class="block-head"><span class="block-num">00</span><h2>Executive summary</h2></div>
+    <div class="exec-callout">
+      <p><strong>The backend shrank on purpose, and the shrinking was done well.</strong> Since the July 14 audit, the entire marketplace surface — auth, bookings, messages, reviews, artists, agencies, admin, users, notifications, payments — was deliberately archived (tag <code>archive/marketplace-v1</code>). What's left is five small modules backing a single live write path: the prelaunch insider waitlist. The cleanup is thorough — no dangling routes, no orphaned frontend calls, a migration that drops fifteen tables with an explicit human-review banner, and a genuinely solid e2e suite for the one endpoint that matters.</p>
+      <p><strong>But none of it has left this machine.</strong> This branch is ten commits ahead of <code>origin/main</code> and has never been pushed. There is no open pull request. <code>origin/main</code> is still sitting at a June 28 commit that predates even the <em>previous</em> audit — meaning every fix from July 14 (the committed auth secret, the missing MFA rate limits, the CSRF gap, the dead countdown) and everything in this report is, as far as GitHub is concerned, invisible. Full detail in <a href="#branch">§01</a>.</p>
+      <p>Within the code itself: one real functional bug (a referral-credit promise the backend never fulfills), a dependency-audit gate that would fail immediately if this branch shipped today, and a release checklist describing routes and scripts that no longer exist. Nothing close to the severity of the July 14 findings — there's much less surface area left to go wrong, and what remains is mostly well-built.</p>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat" style="--stat-color:var(--sev-critical)"><span class="n">0</span><span class="l">Critical</span></div>
+      <div class="stat" style="--stat-color:var(--sev-high)"><span class="n">2</span><span class="l">High</span></div>
+      <div class="stat" style="--stat-color:var(--sev-medium)"><span class="n">3</span><span class="l">Medium</span></div>
+      <div class="stat" style="--stat-color:var(--sev-low)"><span class="n">6</span><span class="l">Low</span></div>
+      <div class="stat" style="--stat-color:var(--sev-info)"><span class="n">10</span><span class="l">Info / positive</span></div>
+    </div>
+  </section>
+
+  <section class="block" id="branch">
+    <div class="block-head"><span class="block-num">01</span><h2>State of the branch</h2></div>
+    <p class="block-intro">This is context, not a severity-ranked finding — but it's the fact that reframes everything else in this report, so it comes first.</p>
+
+    <div class="branch-panel">
+      <div class="bp-head">Unpushed — 10 commits, 0 on origin, no PR</div>
+      <p class="bp-lede">Verified directly: <code>git fetch origin</code>, then <code>git log origin/main..HEAD</code> (10 commits) and <code>gh pr list --state all</code> (zero results, ever). <code>origin/chore/ui-driven-cleanup</code> doesn't exist — this branch has no remote copy at all.</p>
+
+      <div class="bg-rail local">
+        <div class="bg-commit">
+          <div class="bg-row"><span class="bg-tag">HEAD</span><code class="bg-hash">763277a</code><span class="bg-msg">chore: prune CI and dependencies, modernize pnpm, tighten audit gate</span><span class="bg-date">Jul 15</span></div>
+        </div>
+        <div class="bg-commit">
+          <div class="bg-row"><code class="bg-hash">a089177</code><span class="bg-msg">chore(api): remove marketplace modules, purge payment remnants, harden prelaunch endpoint</span><span class="bg-date">Jul 15</span></div>
+        </div>
+        <div class="bg-commit">
+          <div class="bg-row"><code class="bg-hash">31ca22e</code><span class="bg-msg">test: characterization coverage for bookings/messages/reviews, dependency scanning in CI</span><span class="bg-date">Jul 14</span></div>
+        </div>
+        <div class="bg-commit collapsed">
+          <div class="bg-row"><span class="bg-collapsed-msg">2 more commits — CSRF phase-2 fix, ticket-sequence/notification/logging fixes</span></div>
+        </div>
+        <div class="bg-commit">
+          <div class="bg-row"><code class="bg-hash">5c5946f</code><span class="bg-msg">fix(api): auth hardening — CI secret, MFA rate limits, email escaping, boot validation</span><span class="bg-date">Jul 14</span></div>
+        </div>
+      </div>
+
+      <div class="bg-gap"><span>16 days of remediation work, unreachable from GitHub</span></div>
+
+      <div class="bg-rail">
+        <div class="bg-commit dim">
+          <div class="bg-row"><span class="bg-tag origin-tag">origin/main</span><code class="bg-hash">38e64bb</code><span class="bg-msg">Push before background update</span><span class="bg-date">Jun 28</span></div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sub">What this means concretely</h3>
+    <div class="finding med"><div class="finding-top"><span class="chip">Medium</span><span class="finding-title">The one real CI pipeline GitHub knows about has failed for 4+ months — for a config reason, already fixed here</span><span class="finding-loc">.github/workflows/api-e2e.yml</span></div><p>The last 8 runs of the registered <code>API E2E</code> workflow, back to March, all show <code>failure</code>. Pulled the actual log for the latest one (run <code>28336416757</code>, Jun 28): it never reaches the test suite. <code>pnpm/action-setup@v4</code>'s self-installer hard-stops with <em>"Multiple versions of pnpm specified: version 9 in the GitHub Action config… version pnpm@9.0.0 in package.json"</em> — the workflow pins a <code>version:</code> input that conflicts with the <code>packageManager</code> field. The current local <code>api-e2e.yml</code> on this branch already omits that input (it reads only from <code>packageManager: pnpm@11.13.0</code> now), so this is fixed — it's just never been pushed far enough for GitHub to notice.</p><p class="verify"><b>Verified:</b> <code>gh run list</code> (8/8 recent runs failed) and <code>gh run view 28336416757 --log-failed</code> (root-caused to the pnpm self-installer step, not to application code).</p></div>
+
+    <p style="font-size:14.5px; color:var(--text-dim); margin-top:14px;">One caveat worth stating plainly: this audit — like the one on July 14 — was run against the local working tree, not against what's deployed. There's no Dockerfile, <code>render.yaml</code>, or <code>fly.toml</code> in this repo, so I can't independently confirm what's actually serving traffic in production right now. If a production API is live today, it is almost certainly running the pre-cleanup marketplace code from whatever was last deployed — not the prelaunch-only backend described below.</p>
+  </section>
+
+  <section class="block" id="changed">
+    <div class="block-head"><span class="block-num">02</span><h2>What changed since July 14</h2></div>
+    <p class="block-intro">For continuity with the last report: almost every finding from that audit is now moot, either fixed directly or removed along with the code it lived in.</p>
+
+    <div class="well">
+      <h4>Resolved</h4>
+      <ul>
+        <li><strong>Committed auth secret, MFA rate limiting, timing/enumeration concerns</strong> — moot. <code>AuthController</code> and everything under it no longer exists; the whole module was archived, not patched.</li>
+        <li><strong>CSRF gate was a no-op for the one public write path</strong> — actually fixed, not just removed. The double-submit check in <code>main.ts</code> previously only ran when an auth cookie was present; it now checks every unsafe-method request unconditionally, confirmed in source and covered by e2e tests for both missing-token and wrong-token cases.</li>
+        <li><strong>Unescaped user input in transactional HTML email</strong> — fixed. <code>mailer.service.ts</code> now runs name, referral code, and invite link through <code>escapeHtml()</code> before interpolating into the welcome email.</li>
+        <li><strong>Support-ticket sequence race condition</strong> — moot (the whole ticketing feature was archived). The one remaining count-based number (founding position) is read-only display math, not a stored/unique value, and the code comments explicitly document the same tradeoff and how to close it if it ever needs to be exact.</li>
+        <li><strong>Double request logging, in two formats</strong> — fixed. One structured JSON logger in <code>main.ts</code>; the old interceptor is gone.</li>
+        <li><strong>No startup env validation</strong> — fixed. <code>env.validation.ts</code> now fails fast on missing <code>DATABASE_URL</code> always, and <code>WEB_ORIGIN</code>/<code>RESEND_API_KEY</code>/<code>EMAIL_FROM</code> in production.</li>
+        <li><strong>No dependency/SAST scanning in CI</strong> — added (<code>pnpm audit --audit-level=high</code> as a CI job, plus Dependabot for npm and github-actions) — see the caveat on this in <a href="#infra">§04</a>.</li>
+        <li><strong>Node engine version drift</strong> — fixed. Root, <code>apps/api</code>, and <code>apps/web</code> all now declare <code>"node": "&gt;=20"</code>, matching CI.</li>
+        <li><strong>apps/web had zero test infrastructure</strong> — fixed. Vitest + Testing Library installed, wired into CI's <code>web-checks</code> job.</li>
+      </ul>
+    </div>
+
+    <p style="font-size:14.5px; margin-top:20px;">The rest of the July 14 backend findings — the 1,776-line <code>bookings.service.ts</code> god class, N+1 notification writes, the duplicated <code>date</code>/<code>eventDate</code> schema fields, zero test coverage on 19 services — don't apply because that code doesn't exist anymore. That's not a dodge: <code>docs/ARCHIVE.md</code> tags the pre-cleanup state (<code>archive/marketplace-v1</code>) and explicitly calls out which pieces are worth lifting verbatim if auth or payments come back (timing-safe login, HMAC OAuth state, websocket room derivation). It's a genuinely well-documented archival, not a silent deletion.</p>
+  </section>
+
+  <section class="block" id="backend">
+    <div class="block-head"><span class="block-num">03</span><h2>Backend logic &amp; data</h2></div>
+    <p class="block-intro">The live backend is 21 TypeScript source files across five modules — Prelaunch, Mailer, RateLimit, Security (CSRF), and Prisma/Health — plus one Prisma model (<code>PrelaunchLead</code>). Read in full, not sampled.</p>
+
+    <div class="finding high"><div class="finding-top"><span class="chip">High</span><span class="finding-title">Referral credit is promised to users but never applied</span><span class="finding-loc">prelaunch.service.ts:38‑98 · schema.prisma:42‑43</span></div><p>The welcome email tells every signup: <em>"Share your link — every referral moves you up the founding list."</em> The schema has <code>referralCount</code> and <code>referralCreditedAt</code> fields for exactly this, and the API response includes <code>referralCount</code>. But <code>createInsider</code> only ever <em>reads</code> the referrer (to validate the code exists and reject self-referral) — it never increments <code>referrer.referralCount</code> or sets <code>referralCreditedAt</code> when a valid <code>referredBy</code> is used. <code>foundingPosition</code> is computed purely from signup chronology, with no referral bonus applied anywhere. The field will read <code>0</code> for every insider, forever, as written.</p><p class="verify"><b>Verified:</b> grepped all of <code>apps/api/src</code> for <code>referralCount</code> — the only two hits are the type declaration and the read in the response mapper. No test in <code>prelaunch.e2e-spec.ts</code> exercises this path either, so nothing currently guards it.</p></div>
+
+    <div class="finding low"><div class="finding-top"><span class="chip">Low</span><span class="finding-title">Rate limiter's Redis path isn't atomic</span><span class="finding-loc">rate-limit.service.ts:69‑71</span></div><p><code>consumeRedis</code> does an <code>INCR</code> then a separate <code>EXPIRE</code> call. A crash or timeout between the two leaves a key with no TTL — that bucket then rate-limits its IP forever, until something manually clears it. A single Lua script or a <code>SET NX EX</code>-based pattern would make this one round trip instead of two.</p></div>
+
+    <div class="finding low"><div class="finding-top"><span class="chip">Low</span><span class="finding-title">Redis-backed rate limiting is recommended, not required, in production</span><span class="finding-loc">config/env.validation.ts:48‑52</span></div><p><code>REQUIRED_IN_PRODUCTION</code> covers <code>WEB_ORIGIN</code>, <code>RESEND_API_KEY</code>, and <code>EMAIL_FROM</code>, but not the two Upstash variables. If they're ever left unset in production, the only defense on the one public write endpoint silently degrades to a process-local in-memory limiter — it does log a warning when this happens (<code>rate-limit.service.ts:39</code>), just doesn't fail the boot. Lower-risk than it sounds today: <code>vercel.json</code> only builds <code>apps/web</code>, and the API's graceful-shutdown hooks and connect-retry logic in <code>prisma.service.ts</code> read like a long-running single process rather than serverless — but it would silently weaken under any horizontal scaling.</p></div>
+
+    <div class="finding low"><div class="finding-top"><span class="chip">Low</span><span class="finding-title">No Content-Security-Policy on the API responses</span><span class="finding-loc">main.ts:77‑93</span></div><p><code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Referrer-Policy</code>, <code>X-DNS-Prefetch-Control</code>, <code>Permissions-Policy</code>, and HSTS (in production) are all set correctly. There's no <code>Content-Security-Policy</code> alongside them. Low value for a pure JSON API — nothing here renders HTML — but a one-line <code>default-src 'none'</code> is cheap insurance against whatever a misconfigured proxy or error page might ever serve from this origin.</p></div>
+
+    <div class="finding low"><div class="finding-top"><span class="chip">Low</span><span class="finding-title">Comment says exponential backoff; the math is linear</span><span class="finding-loc">prisma.service.ts:40‑41</span></div><p><code>// Exponential back-off: 2s, 4s, 6s, 8s</code> sits directly above <code>baseDelayMs * attempt</code>, which is linear (2, 4, 6, 8), not exponential (which would be 2, 4, 8, 16). Not a functional bug — just a comment that will mislead whoever tunes this next during a real database outage.</p></div>
+
+    <div class="finding info"><div class="finding-top"><span class="chip">Info</span><span class="finding-title">Duplicate-signup and unknown-referral-code responses are a mild enumeration oracle</span><span class="finding-loc">prelaunch.service.ts:43‑72</span></div><p>Both are by design, not oversight — the release checklist explicitly requires idempotent duplicate handling, and referral codes are shareable marketing strings, not secrets. Noting for completeness: an existing email gets a distinct "already in the programme" response, and an unrecognized referral code gets its own 400. Both are covered by the same 5-req/60s-per-IP limit as the rest of the endpoint. Worst case is learning whether an email is on a waitlist — low-stakes, not worth changing.</p></div>
+
+    <h3 class="sub">Done well</h3>
+    <div class="well">
+      <ul>
+        <li><strong>The e2e suite is genuinely thorough</strong>, not a token test — <code>prelaunch.e2e-spec.ts</code> covers the success path, CSRF (missing token, wrong token), validation (bad phone, missing field, <code>forbidNonWhitelisted</code> rejection of unrecognized fields), referral validation (unknown code, self-referral), duplicate-signup idempotency with founding-position stability, the stats endpoint, and rate-limit exhaustion — ten real scenarios against a real Postgres instance, each isolated via per-test IPs and CSRF agents.</li>
+        <li><strong>The marketplace-drop migration is a model of how to do this safely</strong> — <code>20260715120000_drop_marketplace_and_auth_tables</code> opens with an explicit "human must review before merge" banner, documents that it was generated via schema diff against a disposable scratch database (never a shared or production one), and states plainly that <code>prelaunch_leads</code> is untouched.</li>
+        <li><code>GlobalExceptionFilter</code> still does the right thing: full stack traces logged server-side only for 5xx, generic messages to clients, sensible Prisma error-code → HTTP-status mapping (<code>P2002</code> → 409, <code>P2025</code> → 404, <code>P1001</code> → 503, etc.).</li>
+        <li>Fire-and-forget email send (<code>void this.mailerService.sendInsiderWelcome(...).catch(...)</code>) means a Resend outage degrades to a logged warning, not a failed signup — correct tradeoff for a non-critical side effect.</li>
+        <li>DTO validation is strict end-to-end: <code>class-validator</code> decorators plus global <code>whitelist</code>/<code>forbidNonWhitelisted</code>/<code>transform</code>, so an unrecognized field is a 400, not silently dropped or silently accepted.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block" id="infra">
+    <div class="block-head"><span class="block-num">04</span><h2>Dependencies, CI &amp; docs</h2></div>
+    <p class="block-intro">Ran the same commands the workflows run, rather than reading the YAML and assuming.</p>
+
+    <div class="finding high"><div class="finding-top"><span class="chip">High</span><span class="finding-title">The new dependency-audit gate would fail right now</span><span class="finding-loc">pnpm audit --audit-level=high</span></div><p>Ran it myself: <strong>7 high, 5 moderate.</strong> Five of the seven highs trace to one thing — <code>next@16.2.6</code> in <code>apps/web</code> (middleware/proxy bypass, a Server Actions DoS, two SSRF advisories) plus its bundled <code>sharp</code> (libvips CVEs) — all fixed by bumping to <code>next@&gt;=16.2.11</code>, a patch release. Worth a caveat: one of those four Next CVEs is scoped to "custom servers," which a standard Vercel deployment likely isn't, so treat that specific one as lower-confidence; the fix is the same version bump regardless. The other two highs (<code>fast-uri</code>, <code>brace-expansion</code>) are devDependency-only, pulled in transitively by <code>@nestjs/cli</code> and <code>eslint</code> tooling on the API side — they never ship in the running server, so they're real hygiene debt but not runtime risk. None of <code>apps/api</code>'s own nine production dependencies appear anywhere in the report.</p><p class="verify"><b>Verified:</b> <code>pnpm audit --audit-level=high</code> run directly against this working tree, same command <code>ci.yml</code>'s <code>dependency-audit</code> job runs. Advisory results are time-varying — new CVEs get published against unchanged code — so treat this as "true right now," not a permanent state.</p></div>
+
+    <div class="finding med"><div class="finding-top"><span class="chip">Medium</span><span class="finding-title"><code>PRELAUNCH_RELEASE_CHECKLIST.md</code> would misdirect anyone who followed it today</span><span class="finding-loc">PRELAUNCH_RELEASE_CHECKLIST.md:6,39,43</span></div><p>Three confirmed dead references: (1) line 6 lists <code>JWT_SECRET</code>, <code>SESSION_SECRET</code>, <code>RESET_TOKEN_PEPPER</code>, <code>BACKUP_CODE_PEPPER</code> as required envs — all belonged to the now-archived auth module and match nothing in the current <code>env.validation.ts</code>; (2) line 39 says artist sign-up routes to <code>/signup?accountType=CREATIVE</code> — there is no <code>/signup</code> route anywhere under <code>apps/web/src/app</code> anymore; (3) line 43 calls <code>pnpm smoke:prelaunch</code> — <code>docs/ARCHIVE.md</code> confirms <code>scripts/smoke-prelaunch.mjs</code> was deleted, and it's absent from root <code>package.json</code>'s scripts. Someone using this doc to actually ship would smoke-test a 404 and run a script that doesn't exist.</p></div>
+
+    <div class="finding med"><div class="finding-top"><span class="chip">Medium</span><span class="finding-title"><code>packages/shared</code> is orphaned but still built on every deploy</span><span class="finding-loc">vercel.json:3 · packages/shared/package.json</span></div><p>Repo-wide grep for <code>@vendorapp/shared</code> turns up exactly two files: the package's own <code>package.json</code>, and <code>vercel.json</code>'s <code>buildCommand</code> (<code>pnpm --filter @vendorapp/shared build &amp;&amp; pnpm --filter @vendorapp/web build</code>). Neither <code>apps/api</code> nor <code>apps/web</code> declares it as a dependency or imports from it. Harmless, just pointless — either something is still meant to consume it and doesn't yet, or the build step and the package itself can both go.</p></div>
+
+    <div class="note-grid">
+      <div class="note-item"><div class="t">Secrets hygiene, re-verified</div><p><code>apps/api/.env</code> and <code>apps/web/.env.local</code> both confirmed gitignored via <code>git check-ignore -v</code>. A repo-wide sweep for live-looking key/credential patterns (<code>sk_live_</code>, AWS keys, private-key headers, credentialed connection strings) came back empty.</p></div>
+      <div class="note-item"><div class="t">Web ↔ API contract is clean</div><p><code>apps/web/src/lib/api.ts</code> calls exactly three routes — <code>/auth/csrf</code>, <code>/prelaunch/insiders</code>, <code>/prelaunch/stats</code> — all of which exist. Grepped the rest of <code>apps/web/src</code> for calls to any removed endpoint; the only hits were "marketplace" used as a plain English word in marketing copy.</p></div>
+      <div class="note-item"><div class="t"><code>docker-compose.yml</code> now self-documents its weak defaults</div><p>A clear "local development only, do not deploy this" comment now sits above the fallback Postgres/Redis credentials — previously implicit, now explicit. No further action needed.</p></div>
+      <div class="note-item"><div class="t"><code>apps/mobile</code> is a placeholder, not a risk</div><p>Every script in its <code>package.json</code> just echoes "later." Confirmed there's no code to audit there — worth knowing about, not worth a finding.</p></div>
+    </div>
+  </section>
+
+  <section class="block" id="roadmap">
+    <div class="block-head"><span class="block-num">05</span><h2>Recommended priority order</h2></div>
+    <p class="block-intro">The first phase here is different from a normal audit's: nothing below it matters until it's done.</p>
+    <div class="roadmap">
+      <div class="phase first">
+        <div class="when">Before anything else</div>
+        <ul>
+          <li>Push <code>chore/ui-driven-cleanup</code> and open a PR against <code>main</code> — right now sixteen days of remediation and cleanup work exist on one machine.</li>
+          <li>Confirm what's actually deployed in production today. Nothing in this repo declares that (no Dockerfile/render.yaml/fly.toml) — if it's the pre-cleanup marketplace API, the July 14 findings on it are still fully live.</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <div class="when">This week</div>
+        <ul>
+          <li>Bump <code>next</code> to <code>&gt;=16.2.11</code> to clear 5 of the 7 high <code>pnpm audit</code> findings.</li>
+          <li>Wire up the referral-credit increment in <code>createInsider</code>, or pull <code>referralCount</code>/the "moves you up the list" line from the welcome email until it does something.</li>
+          <li>Update or delete the stale sections of <code>PRELAUNCH_RELEASE_CHECKLIST.md</code>.</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <div class="when">This month</div>
+        <ul>
+          <li>Make the Redis rate-limit backend required (not just recommended) in production, or accept in writing that the in-memory fallback is good enough for current scale.</li>
+          <li>Decide on <code>packages/shared</code>: reconnect it to something or delete it and the now-pointless build step in <code>vercel.json</code>.</li>
+          <li>Swap the Redis <code>INCR</code>/<code>EXPIRE</code> pair in <code>rate-limit.service.ts</code> for a single atomic operation.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Static read-through + live CI/dependency verification — no dynamic penetration test, no load test, no access to the actual production deployment. Treat as a prioritized map of what to look at next, not a certification.
+  </footer>
+
+</div>
