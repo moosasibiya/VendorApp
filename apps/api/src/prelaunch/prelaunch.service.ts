@@ -298,11 +298,33 @@ export class PrelaunchService {
     };
   }
 
+  // Short in-process TTL cache: /prelaunch/stats is public and polled by
+  // every landing-page visit plus every successful signup event, so without
+  // this a launch traffic spike turns straight into a COUNT(*) per request.
+  // A few seconds of staleness is an explicit tradeoff the product accepts
+  // (see Phase 6 of the launch report) — it never serves a cached error as
+  // a real count, since a throw here skips the cache write below entirely.
+  private statsCache: {
+    value: { insiderCount: number; total: number };
+    expiresAtMs: number;
+  } | null = null;
+  private static readonly STATS_CACHE_TTL_MS = 10_000;
+
   async getStats(): Promise<{ insiderCount: number; total: number }> {
+    const now = Date.now();
+    if (this.statsCache && this.statsCache.expiresAtMs > now) {
+      return this.statsCache.value;
+    }
+
     const insiderCount = await this.prisma.prelaunchLead.count({
       where: { source: 'INSIDER_PROGRAMME' },
     });
-    return { insiderCount, total: 100 };
+    const value = { insiderCount, total: 100 };
+    this.statsCache = {
+      value,
+      expiresAtMs: now + PrelaunchService.STATS_CACHE_TTL_MS,
+    };
+    return value;
   }
 
   private getWebOrigin(): string {

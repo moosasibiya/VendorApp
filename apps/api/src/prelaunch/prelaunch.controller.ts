@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CreateInsiderDto } from './dto/create-insider.dto';
 import { PrelaunchService } from './prelaunch.service';
 
@@ -32,7 +33,13 @@ export class PrelaunchController {
   }
 
   @Get('stats')
-  async getStats() {
-    return { data: await this.prelaunchService.getStats() };
+  async getStats(@Res({ passthrough: true }) response: Response) {
+    const data = await this.prelaunchService.getStats();
+    // The web client always fetches this with cache: "no-store", so this
+    // header's only consumer is a CDN/reverse proxy placed in front of the
+    // API (if one exists) — actual DB-hit protection is the service's own
+    // in-process TTL cache above, which applies regardless of client headers.
+    response.setHeader('Cache-Control', 'public, max-age=10');
+    return { data };
   }
 }
