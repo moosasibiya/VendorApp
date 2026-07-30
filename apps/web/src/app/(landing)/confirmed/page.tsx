@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { getCountdownState, getLaunchDate, type CountdownState } from "@/lib/launch-date";
 
@@ -67,14 +67,27 @@ function Ser({ children, style }: { children: React.ReactNode; style?: React.CSS
 
 // ─── Main content ─────────────────────────────────────────────────────────────
 function ConfirmedContent() {
+  const router = useRouter();
   const params = useSearchParams();
   const firstName = (params.get("name") ?? "").trim();
   const code      = params.get("code") ?? "";
   const rawLink   = params.get("link") ?? "";
-  const pos       = Math.max(1, parseInt(params.get("num") ?? "47", 10));
-  const total     = 500;
+  const numParam  = parseInt(params.get("num") ?? "", 10);
+  const pos       = Number.isFinite(numParam) && numParam > 0 ? numParam : 1;
+  // Matches the real founding-programme size (PrelaunchService.getStats() /
+  // VendrFounding.tsx) — this is a fixed product constant, not a live count,
+  // so it doesn't need a network round trip to render honestly.
+  const total     = 100;
   const pct       = Math.min(100, Math.max(4, (pos / total) * 100));
   const inviteLink = rawLink || `vendr.studio/join?ref=${code}`;
+
+  // This page only ever gets real data via the redirect from a successful
+  // signup (VendrSignup.tsx always sets `code`); a visitor landing here
+  // without it has no verified confirmation to show, so send them back
+  // rather than rendering a fabricated position/code.
+  useEffect(() => {
+    if (!code) router.replace("/");
+  }, [code, router]);
 
   const countdown = useCountdown();
   const launchDateLabel = getLaunchDate()?.toLocaleDateString("en-ZA", {
@@ -170,6 +183,10 @@ function ConfirmedContent() {
     const fallback = setTimeout(() => els.forEach(el => { el.classList.add("vc-reveal-in"); el.dataset.vcIn = "1"; }), 2600);
     return () => { window.removeEventListener("scroll", check); window.removeEventListener("resize", check); clearTimeout(fallback); };
   }, []);
+
+  // Redirecting away (see effect above) — render nothing rather than a
+  // fabricated confirmation for a visitor who didn't just sign up.
+  if (!code) return null;
 
   return (
     <>
