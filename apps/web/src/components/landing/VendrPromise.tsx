@@ -76,7 +76,7 @@ export function VendrPromise() {
   }, []);
 
   return (
-    <section className="v-promise">
+    <section className="v-promise" id="promise">
       <div className="v-container">
         <span className="v-eyebrow left vendr-reveal" ref={eyebrowRef}>
           02 · The promise
@@ -94,6 +94,7 @@ export function VendrPromise() {
         </div>
 
         <div className="v-cards">
+          <div className="v-connection" aria-hidden="true" />
           {/* Client card */}
           <article className="v-card vendr-reveal from-left" ref={card0Ref}>
             <div className="v-idx">01</div>

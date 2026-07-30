@@ -1,64 +1,85 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchInsiderStats } from "@/lib/api";
 import { useScrollReveal } from "./useScrollReveal";
+import { useInViewOnce } from "./useInViewOnce";
+import { useMagnetic } from "./useMagnetic";
+import { VendrFoundingGrid } from "./VendrFoundingGrid";
 
 const FOUNDING_TOTAL = 100;
 
+type StatsState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; insiderCount: number };
+
 export function VendrFounding() {
-  const fillRef = useRef<HTMLDivElement>(null);
-  const knobRef = useRef<HTMLDivElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
   const eyebrowRef = useScrollReveal<HTMLSpanElement>();
   const headRef = useScrollReveal<HTMLHeadingElement>();
   const leadRef = useScrollReveal<HTMLParagraphElement>();
   const countWrapRef = useScrollReveal<HTMLDivElement>();
-  const meterRef = useScrollReveal<HTMLDivElement>();
-  const ticksRef = useScrollReveal<HTMLDivElement>();
   const ctaRef = useScrollReveal<HTMLDivElement>();
+  const ctaLinkRef = useRef<HTMLAnchorElement>(null);
+  const [gridWrapRef, gridInView] = useInViewOnce<HTMLDivElement>(0.35);
+
+  useMagnetic(ctaLinkRef, 5);
+
+  const [stats, setStats] = useState<StatsState>({ status: "loading" });
 
   useEffect(() => {
-    let count = 37;
+    let cancelled = false;
 
-    const loadAndAnimate = () => {
+    const load = () => {
+      setStats({ status: "loading" });
       fetchInsiderStats()
-        .then(({ insiderCount }) => { count = insiderCount; })
-        .catch(() => { count = 37; })
-        .finally(() => {
-          const io = new IntersectionObserver(
-            ([entry]) => {
-              if (!entry.isIntersecting) return;
-              const pct = Math.min(100, (count / FOUNDING_TOTAL) * 100);
-
-              if (fillRef.current) fillRef.current.style.width = `${pct}%`;
-              if (knobRef.current) knobRef.current.style.left = `${pct}%`;
-
-              if (countRef.current) {
-                const el = countRef.current;
-                const dur = 2200;
-                const start = performance.now();
-                const step = (t: number) => {
-                  const p = Math.min(1, (t - start) / dur);
-                  const ease = 1 - Math.pow(1 - p, 3);
-                  el.textContent = String(Math.floor(count * ease));
-                  if (p < 1) requestAnimationFrame(step);
-                  else el.textContent = String(count);
-                };
-                requestAnimationFrame(step);
-              }
-              io.disconnect();
-            },
-            { threshold: 0.4 }
-          );
-          if (fillRef.current) io.observe(fillRef.current);
+        .then(({ insiderCount }) => {
+          if (!cancelled) setStats({ status: "ready", insiderCount });
+        })
+        .catch(() => {
+          if (!cancelled) setStats({ status: "error" });
         });
     };
 
-    loadAndAnimate();
-    window.addEventListener("vendr:insider-signup", loadAndAnimate);
-    return () => window.removeEventListener("vendr:insider-signup", loadAndAnimate);
+    load();
+    window.addEventListener("vendr:insider-signup", load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("vendr:insider-signup", load);
+    };
   }, []);
+
+  // Founding status only ever covers the first 100 signups — clamp here so
+  // the "X / 100" readout and the constellation never show a number larger
+  // than the visual it's paired with. This is the real count, just capped
+  // to what "founding" means; it is not a fabricated figure.
+  const claimed =
+    stats.status === "ready" ? Math.min(FOUNDING_TOTAL, Math.max(0, stats.insiderCount)) : null;
+
+  useEffect(() => {
+    if (claimed === null || !gridInView) return;
+    const el = countRef.current;
+    if (!el) return;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.textContent = String(claimed);
+      return;
+    }
+
+    const dur = 1800;
+    const start = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.floor(claimed * ease));
+      if (p < 1) raf = requestAnimationFrame(step);
+      else el.textContent = String(claimed);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [claimed, gridInView]);
 
   return (
     <section className="v-section v-founding" id="founding">
@@ -75,22 +96,32 @@ export function VendrFounding() {
           Priority placement. Reduced commission. Featured at launch.
         </p>
 
+        {/* Always the same wrapper (ref target for useScrollReveal's
+            one-shot IntersectionObserver) regardless of data state, so the
+            reveal still fires correctly even if the section first renders
+            in the error state and only succeeds later via retry. */}
         <div className="v-count vendr-reveal d2" ref={countWrapRef}>
-          <span className="v-got" ref={countRef}>0</span>
-          <span className="v-tot"> / 100</span>
+          {stats.status === "error" ? (
+            <p className="v-founding-status" role="status">
+              Live count unavailable right now — your founding spot is still open.
+            </p>
+          ) : (
+            <>
+              <span className="v-got" ref={countRef} aria-live="polite">
+                {stats.status === "loading" ? "—" : "0"}
+              </span>
+              <span className="v-tot"> / 100</span>
+            </>
+          )}
         </div>
 
-        <div className="v-meter vendr-reveal d2" ref={meterRef}>
-          <div className="v-fill" ref={fillRef} />
-          <div className="v-knob" ref={knobRef} />
-        </div>
-
-        <div className="v-meter-ticks vendr-reveal d3" ref={ticksRef}>
-          <span>00</span><span>25</span><span>50</span><span>75</span><span>100</span>
+        <div ref={gridWrapRef}>
+          <VendrFoundingGrid claimed={claimed} reveal={gridInView} />
         </div>
 
         <div className="vendr-reveal d3" ref={ctaRef} style={{ marginTop: 46 }}>
           <a
+            ref={ctaLinkRef}
             href="#join"
             onClick={(e) => { e.preventDefault(); document.getElementById("join")?.scrollIntoView({ behavior: "smooth" }); }}
             className="v-btn v-btn-grad"

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, createInsiderSignup, type InsiderSignupResponse } from "@/lib/api";
 import { useScrollReveal } from "./useScrollReveal";
+import { useMagnetic } from "./useMagnetic";
 import { VENDR_REF_KEY } from "@/app/(landing)/insider/[code]/page";
 
 type FormState = "idle" | "loading" | "success" | "error";
@@ -18,6 +19,17 @@ interface FormData {
 }
 
 const PHONE_RE = /^\+?[0-9][0-9\s().\-]{6,30}$/;
+
+// Shared with canSubmit below so the little "valid" marker next to each
+// label can never disagree with whether the button is actually enabled.
+const isValidName = (v: string) => v.trim().length >= 2;
+const isValidEmailValue = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const isValidPhoneValue = (v: string) => v.trim().length >= 7;
+
+function FieldCheck({ show }: { show: boolean }) {
+  if (!show) return null;
+  return <span className="v-field-check" aria-hidden="true" />;
+}
 
 const toApiUserType = (v: FormData["role"]): UserType | null => {
   if (v === "client") return "CLIENT";
@@ -122,12 +134,15 @@ export function VendrSignup() {
   const [dropOpen, setDropOpen] = useState(false);
   const [referralCode, setReferralCode] = useState<string | null>(null);
   const dropRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const dropTriggerId = "vd-role-btn";
   const dropLabelId = "vd-role-label";
   const listboxId = "vd-role-listbox";
 
   const eyebrowRef = useScrollReveal<HTMLSpanElement>();
   const formWrapRef = useScrollReveal<HTMLDivElement>();
+
+  useMagnetic(submitRef, 5);
 
   // Read referral code from localStorage (written by /insider/[code] page).
   // localStorage doesn't exist during SSR, so this can only run here, not
@@ -182,10 +197,10 @@ export function VendrSignup() {
 
   const apiUserType = toApiUserType(form.role);
   const canSubmit =
-    form.firstName.trim().length >= 2 &&
-    form.lastName.trim().length >= 2 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) &&
-    form.phoneNumber.trim().length >= 7 &&
+    isValidName(form.firstName) &&
+    isValidName(form.lastName) &&
+    isValidEmailValue(form.email) &&
+    isValidPhoneValue(form.phoneNumber) &&
     apiUserType !== null &&
     status !== "loading";
 
@@ -252,22 +267,22 @@ export function VendrSignup() {
               <form onSubmit={e => void submit(e)} noValidate>
                 <div className="v-grid2">
                   <div className="v-field">
-                    <label htmlFor="vd-fn">First name</label>
+                    <label htmlFor="vd-fn">First name <FieldCheck show={isValidName(form.firstName)} /></label>
                     <input id="vd-fn" type="text" placeholder="First name" value={form.firstName} onChange={setField("firstName")} required />
                   </div>
                   <div className="v-field">
-                    <label htmlFor="vd-ln">Last name</label>
+                    <label htmlFor="vd-ln">Last name <FieldCheck show={isValidName(form.lastName)} /></label>
                     <input id="vd-ln" type="text" placeholder="Last name" value={form.lastName} onChange={setField("lastName")} required />
                   </div>
                 </div>
 
                 <div className="v-field">
-                  <label htmlFor="vd-em">Email address</label>
+                  <label htmlFor="vd-em">Email address <FieldCheck show={isValidEmailValue(form.email)} /></label>
                   <input id="vd-em" type="email" placeholder="you@email.com" value={form.email} onChange={setField("email")} required />
                 </div>
 
                 <div className="v-field">
-                  <label htmlFor="vd-ph">Phone (with country code)</label>
+                  <label htmlFor="vd-ph">Phone (with country code) <FieldCheck show={isValidPhoneValue(form.phoneNumber) && !phoneError} /></label>
                   <input
                     id="vd-ph"
                     type="tel"
@@ -326,6 +341,7 @@ export function VendrSignup() {
 
                 <div style={{ display: "flex", justifyContent: "center", marginTop: 18 }}>
                   <button
+                    ref={submitRef}
                     type="submit"
                     disabled={!canSubmit}
                     className="v-btn v-btn-grad"
@@ -334,6 +350,10 @@ export function VendrSignup() {
                     {status === "loading" ? "Submitting..." : "Join early access →"}
                   </button>
                 </div>
+
+                <p className="v-sr-only" aria-live="polite">
+                  {status === "loading" ? "Submitting your details…" : ""}
+                </p>
 
                 {status === "error" && errorMsg && (
                   <p role="alert" style={{ marginTop: 14, fontFamily: "Manrope, sans-serif", fontSize: 13, color: "#ff6b6b", textAlign: "center" }}>{errorMsg}</p>
