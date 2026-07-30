@@ -38,6 +38,38 @@ pnpm --filter @vendorapp/api run migrate:status
 6. Deploy web second with `NEXT_PUBLIC_API_BASE_URL` pointing at the deployed API.
 7. Smoke test `/api/health`, `/`, `/insider/[an existing referral code]`, `/privacy`, and waitlist capture.
 
+## Health Checks
+
+- `GET /api/health/live` — liveness. No dependency checks (not even the database) — only confirms the process itself is up. Point a restart-on-failure check here, not a "hold traffic back" check, or a slow database will trigger unnecessary restarts instead of a graceful not-ready state.
+- `GET /api/health` — readiness. Runs a lightweight `SELECT 1` against Postgres; returns 503 if the database is unreachable. Point deploy-gating / traffic-gating health checks here. This is the endpoint already referenced above and in the deploy platform's health-check config, if one is set.
+
+## Operations
+
+**Inspecting signup/referral totals safely** — read-only, never run writes against production data outside a reviewed migration:
+
+```sql
+-- Total real signups and how many currently rank in the founding 100
+SELECT COUNT(*) AS total_signups,
+       LEAST(COUNT(*), 100) AS claimed_founding_seats
+FROM prelaunch_leads
+WHERE source = 'INSIDER_PROGRAMME';
+
+-- Referral activity: who has credited referrals, and how many
+SELECT id, email, "referralCode", "referralCount", "referralCreditedAt"
+FROM prelaunch_leads
+WHERE "referralCount" > 0
+ORDER BY "referralCount" DESC
+LIMIT 50;
+```
+
+`GET /api/prelaunch/stats` is the same total-signups count the public site uses, cached in-process for 10 seconds — treat a spot-check via that endpoint as accurate to within 10 seconds, not instantaneous.
+
+**Confirming referrals are actually being credited** — sign up with a real referral code end to end (a disposable email, not a production lead) in a non-production environment, and confirm: the referrer's `referralCount` increments by exactly 1, `referralCreditedAt` is set on first credit only, and the referrer's `foundingPosition` (recomputed live, not stored) can move up as a result. The API e2e suite (`apps/api/test/prelaunch.e2e-spec.ts`) covers this same behavior under concurrency on every run — a green `pnpm --filter @vendorapp/api run test:e2e` is the fast way to confirm the mechanism itself, without touching any real database.
+
+**Avoiding production test submissions** — never submit the signup form against the production `NEXT_PUBLIC_API_BASE_URL`. Run smoke tests against a local or staging API pointed at a local/test database (`docker compose up`, see below). If a production submission happens by accident, the row it creates in `prelaunch_leads` needs manual deletion — there is no self-service way to remove a lead.
+
+**Rotating secrets** (`RESEND_API_KEY`, `UPSTASH_REDIS_REST_TOKEN`, any future CSRF/session secret) — rotate at the provider (Resend, Upstash), update the value in the hosting platform's environment variables, then redeploy the API so the new process picks it up; there is no in-app rotation endpoint or dual-key overlap period, so a rotation is a brief moment of using the new value only. Do this outside of peak signup traffic.
+
 ## Smoke Tests
 
 - Pre-launch page loads even if the API is cold/down.
