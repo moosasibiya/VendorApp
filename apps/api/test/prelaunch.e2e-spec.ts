@@ -261,13 +261,41 @@ describe('Prelaunch (e2e)', () => {
     );
   });
 
-  it('returns insider stats', async () => {
+  it('returns insider stats with a short public cache header', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/prelaunch/stats')
       .expect(200);
 
     expect(typeof response.body.data.insiderCount).toBe('number');
     expect(response.body.data.total).toBe(100);
+    expect(response.headers['cache-control']).toBe('public, max-age=10');
+  });
+
+  it('serves a short-lived cached stats count instead of hitting the database on every request', async () => {
+    const before = await request(app.getHttpServer())
+      .get('/api/prelaunch/stats')
+      .expect(200);
+
+    const { agent, csrfToken } = await agentWithCsrfToken(app);
+    await agent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        firstName: 'Cache',
+        lastName: 'Window',
+        email: uniqueEmail('cache-window'),
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+
+    // Within the cache TTL, the new signup must not yet be reflected — this
+    // is the tradeoff documented on PrelaunchService.getStats().
+    const during = await request(app.getHttpServer())
+      .get('/api/prelaunch/stats')
+      .expect(200);
+    expect(during.body.data.insiderCount).toBe(before.body.data.insiderCount);
   });
 
   // This test intentionally exhausts the per-IP rate-limit budget
