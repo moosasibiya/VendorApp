@@ -237,4 +237,37 @@ describe("VendrSignup", () => {
     resolveSignup(mockSignupResponse());
     await waitFor(() => expect(pushMock).toHaveBeenCalled());
   });
+
+  it("announces the submitting status for assistive tech via aria-live", async () => {
+    const user = userEvent.setup();
+    let resolveSignup!: (value: InsiderSignupResponse) => void;
+    createInsiderSignupMock.mockReturnValue(
+      new Promise<InsiderSignupResponse>((resolve) => {
+        resolveSignup = resolve;
+      }),
+    );
+    const { container } = render(<VendrSignup />);
+    const liveRegion = container.querySelector(".v-sr-only[aria-live]");
+    expect(liveRegion).toHaveTextContent("");
+
+    await fillValidForm(user);
+    await user.click(screen.getByRole("button", { name: /join early access/i }));
+
+    expect(await screen.findByText(/submitting your details/i)).toBe(liveRegion);
+
+    resolveSignup(mockSignupResponse());
+    await waitFor(() => expect(pushMock).toHaveBeenCalled());
+  });
+
+  it("shows an illuminated marker next to a field once it holds a valid value, not before", async () => {
+    const user = userEvent.setup();
+    render(<VendrSignup />);
+
+    const firstNameLabel = screen.getByText("First name", { exact: false }).closest("label");
+    expect(firstNameLabel?.querySelector(".v-field-check")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/first name/i), "Jo");
+
+    expect(firstNameLabel?.querySelector(".v-field-check")).toBeInTheDocument();
+  });
 });

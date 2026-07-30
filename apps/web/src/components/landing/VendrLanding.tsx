@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { VendrLoader } from "./VendrLoader";
 import { VendrNav } from "./VendrNav";
+import { VendrSectionIndicator } from "./VendrSectionIndicator";
 import { VendrHero } from "./VendrHero";
 import { VendrCountdown } from "./VendrCountdown";
 import { VendrTicker } from "./VendrTicker";
@@ -10,6 +11,7 @@ import { VendrPromise } from "./VendrPromise";
 import { VendrFounding } from "./VendrFounding";
 import { VendrSignup } from "./VendrSignup";
 import { VendrFooter } from "./VendrFooter";
+import { RUNWAY_SECTIONS, setRunwaySnapshot } from "./runwayStore";
 
 export function VendrLanding() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -28,10 +30,14 @@ export function VendrLanding() {
     };
   }, []);
 
-  // Update CSS spotlight position on pointer move
+  // Update the hero spotlight's CSS position on pointer move. Fine-pointer
+  // only — touch devices never fire continuous pointermove, and the
+  // spotlight is hidden for them in CSS anyway, but skipping the listener
+  // avoids the no-op work entirely on those devices.
   useEffect(() => {
     const el = document.querySelector<HTMLElement>(".vendr-landing");
     if (!el) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
     const onMove = (e: PointerEvent) => {
       el.style.setProperty("--v-mx", `${e.clientX}px`);
       el.style.setProperty("--v-my", `${e.clientY}px`);
@@ -40,33 +46,85 @@ export function VendrLanding() {
     return () => window.removeEventListener("pointermove", onMove);
   }, []);
 
-  // Drive the background aura from scroll depth, eased toward its target
-  // each frame so the effect glides instead of jittering with scroll events.
+  // Single shared scroll-progress driver for the whole page: one scroll
+  // listener + one IntersectionObserver feed the eased "--v-scroll" CSS var
+  // (background aura), the "data-active-section" attribute (CSS-driven
+  // runway lighting per section) and the runwayStore (nav dots, progress
+  // bar) — instead of every consumer attaching its own listener/observer.
   useEffect(() => {
     const el = document.querySelector<HTMLElement>(".vendr-landing");
     if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sectionEls = RUNWAY_SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      (node): node is HTMLElement => node !== null,
+    );
+    const sectionIndex = new Map(sectionEls.map((node, i) => [node, i]));
+    const visibleRatios = new Map<number, number>();
 
     let target = 0;
     let current = 0;
     let raf = 0;
+    let activeIndex = 0;
+
+    const applyActiveIndex = (next: number) => {
+      if (next === activeIndex) return;
+      activeIndex = next;
+      el.dataset.activeSection = String(activeIndex);
+      setRunwaySnapshot({ activeIndex, scrolled: el.dataset.scrolled === "1" });
+    };
 
     const onScroll = () => {
       const docH = document.documentElement.scrollHeight - window.innerHeight;
       target = docH > 0 ? Math.min(1, Math.max(0, window.scrollY / docH)) : 0;
+      const scrolled = window.scrollY > 30;
+      el.dataset.scrolled = scrolled ? "1" : "0";
+      setRunwaySnapshot({ activeIndex, scrolled });
+      if (reduceMotion) el.style.setProperty("--v-scroll", target.toFixed(4));
     };
 
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const index = sectionIndex.get(entry.target as HTMLElement);
+          if (index === undefined) return;
+          visibleRatios.set(index, entry.isIntersecting ? entry.intersectionRatio : 0);
+        });
+        let best = 0;
+        let bestRatio = -1;
+        visibleRatios.forEach((ratio, index) => {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            best = index;
+          }
+        });
+        if (bestRatio > 0) applyActiveIndex(best);
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: "-40% 0px -40% 0px" },
+    );
+    sectionEls.forEach((node) => observer.observe(node));
+
+    onScroll();
+
+    if (reduceMotion) {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      return () => {
+        window.removeEventListener("scroll", onScroll);
+        observer.disconnect();
+      };
+    }
+
     const tick = () => {
-      current += (target - current) * 0.06;
+      current += (target - current) * 0.07;
       el.style.setProperty("--v-scroll", current.toFixed(4));
       raf = requestAnimationFrame(tick);
     };
 
-    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     raf = requestAnimationFrame(tick);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      observer.disconnect();
       cancelAnimationFrame(raf);
     };
   }, []);
@@ -282,6 +340,7 @@ export function VendrLanding() {
 
         {/* Fixed nav */}
         <VendrNav />
+        <VendrSectionIndicator />
 
         {/* Page sections */}
         <main style={{ position: "relative", zIndex: 4 }}>

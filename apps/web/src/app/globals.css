@@ -84,6 +84,21 @@
   --shadow-card: 0 20px 40px rgba(0, 0, 0, 0.22);
 }
 
+/* Registering these as animatable lengths lets the hero spotlight's
+   radial-gradient position transition smoothly (a "weighted" trailing feel)
+   from a plain CSS `transition`, with zero extra JS/rAF cost. Unsupported
+   browsers fall back to instant updates — a harmless degradation. */
+@property --v-mx {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 50vw;
+}
+@property --v-my {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 30vh;
+}
+
 html,
 body {
   min-height: 100%;
@@ -124,6 +139,23 @@ body {
 @media (pointer: coarse) {
   #app-cursor {
     display: none;
+  }
+}
+
+/* CursorEffects (apps/web/src/components/global/CursorEffects.tsx) adds this
+   class on fine-pointer, motion-allowed devices while it drives #app-cursor,
+   but no rule previously hid the native cursor — the two were rendering on
+   top of each other. Scoped to fine pointers only, matching the JS gate. */
+@media (pointer: fine) {
+  body.has-custom-cursor,
+  body.has-custom-cursor a,
+  body.has-custom-cursor button,
+  body.has-custom-cursor [role="button"],
+  body.has-custom-cursor input,
+  body.has-custom-cursor select,
+  body.has-custom-cursor textarea,
+  body.has-custom-cursor label {
+    cursor: none;
   }
 }
 
@@ -228,6 +260,14 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   --v-grad: linear-gradient(102deg, #cfe9ff 0%, #cfe9ff 22%, #c060c0 52%, #8a3285 74%, #652263 100%);
   --v-grad-btn: linear-gradient(100deg, #1f2d6b 0%, #652263 52%, #8a3285 100%);
   --v-ease: cubic-bezier(.16,.84,.36,1);
+  /* ── Motion system — one shared set of curves/durations for every new
+     interaction below, instead of ad-hoc timings per component. ── */
+  --v-ease-premium: cubic-bezier(.16, 1, .3, 1);   /* section entrances, reveals */
+  --v-ease-exit: cubic-bezier(.4, 0, 1, 1);         /* recede / leave transitions */
+  --v-ease-soft: cubic-bezier(.22, 1, .36, 1);      /* ambient, connective motion */
+  --v-t-control: .18s;   /* immediate control feedback */
+  --v-t-hover: .45s;     /* card hover/focus */
+  --v-t-section: 1.4s;   /* cinematic / section-to-section transition */
   /* Spotlight cursor position (updated by JS) */
   --v-mx: 50vw;
   --v-my: 38vh;
@@ -270,6 +310,31 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
     radial-gradient(90% 60% at 50% -10%, rgba(31,45,107,.35), transparent 60%),
     radial-gradient(70% 50% at 50% 112%, rgba(101,34,99,.22), transparent 60%),
     #02030a;
+  transition: background var(--v-t-section) var(--v-ease-soft);
+}
+/* Runway continuity for the ~40% wide/desktop-fine-pointer visitors: this is
+   the layer everyone sees underneath the WebGL light field. Its tone shifts
+   with the active section (cold blue → violet → magenta) so the four
+   sections read as one continuous journey rather than four cut backgrounds.
+   Changing the DOM attribute on section change (not per scroll frame) keeps
+   this to a handful of paints for the whole page, not a per-frame cost. */
+.vendr-landing[data-active-section="1"] .v-staticbg {
+  background:
+    radial-gradient(85% 60% at 50% 8%, rgba(31,45,107,.3), transparent 62%),
+    radial-gradient(78% 55% at 50% 96%, rgba(101,34,99,.28), transparent 62%),
+    #03040d;
+}
+.vendr-landing[data-active-section="2"] .v-staticbg {
+  background:
+    radial-gradient(80% 60% at 50% 18%, rgba(101,34,99,.28), transparent 62%),
+    radial-gradient(80% 60% at 50% 92%, rgba(138,50,133,.3), transparent 64%),
+    #04040f;
+}
+.vendr-landing[data-active-section="3"] .v-staticbg {
+  background:
+    radial-gradient(85% 65% at 50% 28%, rgba(138,50,133,.3), transparent 64%),
+    radial-gradient(78% 60% at 50% 100%, rgba(101,34,99,.32), transparent 62%),
+    #050310;
 }
 
 .v-lightfield {
@@ -302,9 +367,25 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ── Cursor spotlight ── */
+/* ── Cursor spotlight ──
+   Restrained, hero-only glow that follows the cursor with a soft trailing
+   delay (see the --v-mx/--v-my @property registration above). Scoped to
+   data-active-section="0" so it only ever shows while the hero is the
+   active section, never washing out later content. Fine-pointer desktop
+   only; reduced-motion visitors get it removed entirely below. */
 .v-spot {
-  display: none;
+  position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background: radial-gradient(380px circle at var(--v-mx) var(--v-my),
+    rgba(207,233,255,.08), rgba(101,34,99,.05) 45%, transparent 70%);
+  transition: background .6s var(--v-ease-soft), opacity var(--v-t-section) var(--v-ease-soft);
+}
+.vendr-landing[data-active-section="0"] .v-spot {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .v-spot { display: none; }
 }
 
 /* ── Curtain loader ── */
@@ -331,13 +412,25 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   35%  { opacity: 1; box-shadow: 0 0 120px 30px rgba(101,34,99,.5); }
   100% { opacity: 0; transform: translate(-50%,-50%) scale(28); box-shadow: 0 0 400px 200px rgba(101,34,99,0); }
 }
+/* Repeat visit within the same browser session: same beats, ~4x faster —
+   the visitor already knows what this looks like. */
+.v-curtain.v-curtain-quick {
+  animation-duration: .4s;
+  animation-delay: 0s;
+}
+.v-curtain.v-curtain-quick .v-curtain-bloom {
+  animation-duration: .4s;
+  animation-delay: 0s;
+}
 
 /* ── Scroll progress beam ── */
 .v-progress {
   position: fixed; top: 0; left: 0; height: 2px; z-index: 120;
+  width: calc(var(--v-scroll, 0) * 100%);
   background: var(--v-grad);
-  transition: width .1s linear;
   pointer-events: none;
+  /* No transition: --v-scroll is already eased by the rAF loop that sets
+     it, and animating `width` here on top of that would double the lag. */
 }
 
 /* ── Scroll reveal ── */
@@ -386,16 +479,6 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
 @keyframes v-float {
   0%, 100% { transform: translateY(0px); }
   50%       { transform: translateY(-10px); }
-}
-/* ── Knob ice-blue pulse ── */
-@keyframes v-knob-pulse {
-  0%, 100% { box-shadow: 0 0 20px rgba(255,255,255,.8); }
-  50%       { box-shadow: 0 0 32px rgba(207,233,255,1), 0 0 60px rgba(207,233,255,.35); }
-}
-/* ── Fill bar shimmer ── */
-@keyframes v-fill-glow {
-  0%, 100% { box-shadow: 0 0 18px rgba(101,34,99,.65); }
-  50%       { box-shadow: 0 0 36px rgba(101,34,99,.9), 0 0 60px rgba(207,233,255,.2); }
 }
 /* ── Eyebrow ── */
 .v-eyebrow {
@@ -457,6 +540,10 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
     0 12px 40px -8px rgba(101,34,99,.6),
     0 4px 14px rgba(0,0,0,.45);
   overflow: hidden;
+  /* --mag-x/--mag-y: set by useMagnetic (fine-pointer desktop only, a no-op
+     everywhere else since the vars stay at their 0px default). */
+  transform: translate(var(--mag-x, 0px), var(--mag-y, 0px));
+  transition: background .4s var(--v-ease), box-shadow .4s var(--v-ease), transform var(--v-t-control) var(--v-ease-soft);
 }
 .v-btn-grad::before {
   content: "";
@@ -464,6 +551,21 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   background: linear-gradient(175deg, rgba(255,255,255,.14) 0%, transparent 55%);
   border-radius: inherit; pointer-events: none;
 }
+/* Cursor-position light: a soft highlight that follows the pointer inside
+   the button, set by the same useMagnetic hook via --btn-x/--btn-y. */
+.v-btn-grad::after {
+  content: "";
+  position: absolute;
+  left: var(--btn-x, 50%); top: var(--btn-y, 50%);
+  width: 140px; height: 140px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.32), transparent 70%);
+  opacity: 0;
+  transition: opacity .3s var(--v-ease-soft);
+  pointer-events: none;
+}
+.v-btn-grad.v-magnetic-active::after { opacity: .55; }
 .v-btn-grad:hover {
   background:
     linear-gradient(110deg, #2d3f8a 0%, #7a2a78 55%, #9a3a95 100%) padding-box,
@@ -471,7 +573,7 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   box-shadow:
     0 18px 60px -6px rgba(101,34,99,.75),
     0 4px 18px rgba(0,0,0,.45);
-  transform: translateY(-3px);
+  transform: translate(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 3px));
 }
 .v-btn-outline {
   background: rgba(31,45,107,.2);
@@ -506,6 +608,15 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
 
 /* Pin CTA to bottom of card without pulling from the list */
 .v-card .v-btn-link { margin-top: auto; align-self: flex-start; }
+
+/* Anchor targets for the four sections: without this, jumping straight to
+   an anchor (the new section-nav rail, or any of the existing hero/card/nav
+   CTAs that already scrolled to #join) lands the section flush under the
+   fixed header, hiding its eyebrow/heading behind it. 110px comfortably
+   clears the ~98px header in both its scrolled and unscrolled states. */
+#top, #promise, #founding, #join {
+  scroll-margin-top: 110px;
+}
 
 /* ── Nav ── */
 .v-header {
@@ -548,6 +659,64 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   flex-shrink: 0;
 }
 @keyframes v-pulse { 0%,100%{ opacity: 1; } 50%{ opacity: .35; } }
+
+/* ── Section indicator (01–04) ──
+   Desktop/tablet rail; hidden on mobile so it never competes with content
+   for vertical space. Plain anchors + the site's existing smooth-scroll
+   keep it fully working without JS; only the active highlight needs it. */
+.v-section-nav {
+  position: fixed;
+  right: 28px;
+  top: 50%;
+  z-index: 90;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.v-section-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  font-family: var(--font-oswald), "Oswald", sans-serif;
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: .08em;
+  color: var(--v-muted-dim);
+  text-decoration: none;
+  border-radius: 50%;
+  transition: color var(--v-t-hover) var(--v-ease-soft), text-shadow var(--v-t-hover) var(--v-ease-soft);
+}
+.v-section-nav a::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 10px;
+  background: var(--v-line);
+  transform: translateX(-50%);
+}
+.v-section-nav a:last-child::after { display: none; }
+.v-section-nav a:hover,
+.v-section-nav a:focus-visible {
+  color: var(--v-lilac);
+}
+.v-section-nav a[aria-current="true"] {
+  color: var(--v-paper);
+  text-shadow: 0 0 18px rgba(207,233,255,.5);
+}
+.v-section-nav a:focus-visible {
+  outline: 2px solid var(--brand-focus-border);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .v-section-nav { display: none; }
+}
 
 /* ── Hero ── */
 .v-hero {
@@ -610,14 +779,16 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   margin-top: clamp(28px, 5svh, 46px);
 }
 .v-scroll-cue {
-  position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  font-family: "Manrope", sans-serif;
-  font-size: 10px; letter-spacing: .34em; text-transform: uppercase;
-  color: var(--v-muted-dim);
+  /* Deliberately small footprint, pinned tight to the hero's bottom edge:
+     the CTAs above it can run tall on short/wide viewports (1440×900 is
+     tight), so this can't assume generous clearance. Decorative only —
+     pointer-events:none is a safety net in case it ever overlaps a CTA. */
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  pointer-events: none;
 }
 .v-scroll-cue .v-bar {
-  width: 1px; height: 46px;
+  width: 1px; height: 26px;
   background: linear-gradient(var(--v-lilac), transparent);
   animation: v-drop 2.2s ease-in-out infinite;
 }
@@ -689,7 +860,25 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
 }
 .v-promise-head h2 { font-size: clamp(36px,5.5vw,76px); font-weight: 200; }
 .v-promise-head p { font-size: clamp(18px,1.6vw,24px); color: var(--v-mist); font-weight: 300; padding-bottom: 10px; line-height: 1.65; }
-.v-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.v-cards { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+/* Decorative connection between the two sides — Vendr "facilitating the
+   relationship" without becoming an animated infographic. Aria-hidden;
+   brightens when either card is engaged (:has() — pure CSS, so this and the
+   raise/recede states below keep working even if JS fails to load). */
+.v-connection {
+  position: absolute; top: 50%; left: 50%; z-index: 1;
+  width: 2px; height: 58%; transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    transparent, rgba(207,233,255,.16) 18%, rgba(160,100,190,.4) 50%,
+    rgba(207,233,255,.16) 82%, transparent);
+  opacity: .45;
+  transition: opacity var(--v-t-hover) var(--v-ease-soft);
+}
+.v-cards:has(.v-card:is(:hover, :focus-within)) .v-connection { opacity: 1; }
+@media (max-width: 900px) {
+  .v-connection { display: none; }
+}
 .v-card {
   position: relative; border: 1px solid rgba(31,45,107,.3); border-radius: 24px;
   padding: 48px 44px 32px;
@@ -698,10 +887,35 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
     linear-gradient(160deg, rgba(6,8,20,.98) 0%, rgba(3,4,12,.99) 100%);
   display: flex; flex-direction: column; min-height: 680px;
   transform-style: preserve-3d;
-  transition: border-color .5s var(--v-ease), transform .6s var(--v-ease), box-shadow .6s var(--v-ease);
-  will-change: transform;
+  transform: translateY(var(--v-card-y, 0px)) scale(var(--v-card-s, 1));
+  transition: border-color .5s var(--v-ease-soft), transform var(--v-t-section) var(--v-ease-soft),
+    box-shadow var(--v-t-section) var(--v-ease-soft), opacity var(--v-t-hover) var(--v-ease-soft),
+    filter var(--v-t-hover) var(--v-ease-soft);
   overflow: hidden;
   isolation: isolate;
+}
+/* Client card raised + Creative card receding (and the mirror below) —
+   :has() keeps this working for keyboard focus (:focus-within) with no JS. */
+.v-cards:has(.v-card:not(.rose):is(:hover, :focus-within)) .v-card:not(.rose) {
+  --v-card-y: -10px; --v-card-s: 1.015;
+  box-shadow: 0 34px 70px -30px rgba(31,45,107,.55);
+  will-change: transform;
+}
+.v-cards:has(.v-card:not(.rose):is(:hover, :focus-within)) .v-card.rose {
+  opacity: .74; filter: saturate(.72) brightness(.93);
+}
+.v-cards:has(.v-card.rose:is(:hover, :focus-within)) .v-card.rose {
+  --v-card-y: -10px; --v-card-s: 1.015;
+  box-shadow: 0 34px 70px -30px rgba(101,34,99,.55);
+  will-change: transform;
+}
+.v-cards:has(.v-card.rose:is(:hover, :focus-within)) .v-card:not(.rose) {
+  opacity: .74; filter: saturate(.72) brightness(.93);
+}
+@media (max-width: 900px) {
+  /* Stacked layout: recede/raise reads as noise rather than a relationship
+     when the cards aren't side by side, so keep both at rest. */
+  .v-cards:has(.v-card:is(:hover, :focus-within)) .v-card { --v-card-y: 0px; --v-card-s: 1; opacity: 1; filter: none; }
 }
 /* Bottom glow */
 .v-card::before {
@@ -741,16 +955,21 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
 .v-card:hover { border-color: rgba(207,233,255,.25); }
 .v-card.rose:hover { border-color: rgba(138,50,133,.5); }
 
-/* Cursor-tilt active — snappy tracking */
+/* Cursor-tilt active — snappy tracking. Combines with --v-card-y/--v-card-s
+   (raise/recede, set above) in one transform so the two effects layer
+   instead of one clobbering the other when a card is both hovered and
+   engaged. */
 .v-card.v-tilting {
-  transition: border-color .5s var(--v-ease), transform .08s linear, box-shadow .08s linear;
-  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(8px);
+  transition: border-color .5s var(--v-ease-soft), transform .08s linear, box-shadow .08s linear;
+  transform: perspective(1000px) translateY(var(--v-card-y, 0px)) scale(var(--v-card-s, 1))
+    rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(8px);
 }
-/* Cursor left — spring back */
+/* Cursor left — spring back, but keep any raise/recede offset if the card
+   (or its sibling) is still engaged via keyboard focus. */
 .v-card.v-tilt-leave {
-  transition: border-color .5s var(--v-ease), transform .6s var(--v-ease), box-shadow .6s var(--v-ease);
-  transform: perspective(1000px) rotateX(0deg) rotateY(0deg) translateZ(0px);
-  box-shadow: none;
+  transition: border-color .5s var(--v-ease-soft), transform var(--v-t-section) var(--v-ease-soft),
+    box-shadow var(--v-t-section) var(--v-ease-soft);
+  transform: translateY(var(--v-card-y, 0px)) scale(var(--v-card-s, 1));
 }
 .v-idx {
   position: absolute; top: 34px; right: 40px;
@@ -791,30 +1010,97 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   color: #cfe9ff;
   text-shadow: 0 0 60px rgba(207,233,255,.25);
 }
-.v-meter {
-  max-width: 760px; margin: 30px auto 0;
-  position: relative; height: 4px; border-radius: 4px;
-  background: rgba(207,233,255,.1);
+/* ── Founding 100 constellation ── */
+.v-fgrid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: clamp(5px, .9vw, 11px);
+  max-width: 720px;
+  margin: 44px auto 0;
+  padding: 20px;
 }
-.v-fill {
-  position: absolute; left: 0; top: 0; height: 100%; width: 0; border-radius: 4px;
-  background: var(--v-grad);
-  box-shadow: 0 0 18px rgba(101,34,99,.65);
-  transition: width 1.6s var(--v-ease);
-  animation: v-fill-glow 3s ease-in-out infinite;
+.v-fgrid::before {
+  /* Shared pointer-proximity glow: one element, blended over the grid,
+     instead of a per-node distance calculation. */
+  content: "";
+  position: absolute;
+  left: var(--gx, 50%); top: var(--gy, 50%);
+  width: 170px; height: 170px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(207,233,255,.32), transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity .4s var(--v-ease-soft);
+  pointer-events: none;
 }
-.v-knob {
-  position: absolute; top: 50%; left: 0;
-  width: 16px; height: 16px; border-radius: 50%; background: #fff;
-  transform: translate(-50%,-50%);
-  box-shadow: 0 0 20px rgba(255,255,255,.8);
-  transition: left 1.6s var(--v-ease);
-  animation: v-knob-pulse 2.5s ease-in-out infinite;
+.v-fgrid.v-grid-live::before { opacity: 1; }
+.v-fnode {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(207,233,255,.09);
+  opacity: 0;
+  transform: scale(.6);
 }
-.v-meter-ticks {
-  display: flex; justify-content: space-between; max-width: 760px; margin: 18px auto 0;
-  font-family: "Manrope", sans-serif; font-size: 11px; letter-spacing: .2em;
+.v-fgrid-in .v-fnode {
+  animation: v-fnode-in .7s var(--v-ease-premium) forwards;
+  animation-delay: calc(var(--i, 0) * 7ms);
+}
+.v-fnode.claimed {
+  background: var(--v-lilac);
+  box-shadow: 0 0 7px rgba(160,110,190,.55);
+}
+.v-fgrid-in .v-fnode.claimed {
+  animation:
+    v-fnode-in .7s var(--v-ease-premium) forwards,
+    v-fnode-claim-wave 1.4s var(--v-ease-soft) forwards;
+  animation-delay: calc(var(--i, 0) * 7ms), calc(700ms + var(--i, 0) * 5ms);
+}
+.v-fgrid-pending .v-fnode {
+  opacity: .3;
+  transform: scale(.8);
+  animation: v-fnode-pulse 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 16ms);
+}
+@keyframes v-fnode-in {
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes v-fnode-claim-wave {
+  0%, 100% { filter: brightness(1); }
+  45% { filter: brightness(1.7); }
+}
+@keyframes v-fnode-pulse {
+  0%, 100% { opacity: .22; }
+  50% { opacity: .4; }
+}
+@media (pointer: coarse) {
+  .v-fgrid::before { display: none; }
+}
+@media (max-width: 640px) {
+  .v-fgrid { grid-template-columns: repeat(10, 1fr); gap: 8px; max-width: 340px; }
+}
+.v-founding-status {
+  max-width: 420px;
+  margin: 0 auto;
+  font-family: "Manrope", sans-serif;
+  font-size: 12px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
   color: var(--v-muted-dim);
+}
+
+/* Visually-hidden but still available to assistive tech — used for the
+   form's live submission-status announcements. */
+.v-sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ── Form ── */
@@ -824,9 +1110,19 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
 .v-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .v-field { margin-bottom: 22px; }
 .v-field label {
-  display: block; font-family: "Manrope", sans-serif;
+  display: flex; align-items: center; gap: 8px;
+  font-family: "Manrope", sans-serif;
   font-weight: 600; font-size: 11px; letter-spacing: .28em; text-transform: uppercase;
   color: var(--v-muted); margin-bottom: 12px;
+}
+/* Small illuminated marker for a field that already holds a valid value —
+   progress feedback that doesn't rely on color/motion alone (the field's
+   native validity and the submit button state carry the same information). */
+.v-field-check {
+  width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0;
+  background: var(--v-lilac);
+  box-shadow: 0 0 8px rgba(160,110,190,.7);
+  animation: v-fnode-in .35s var(--v-ease-premium) both;
 }
 .v-field input,
 .v-field .v-select-trigger {
@@ -843,7 +1139,9 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
 .v-select-trigger {
   display: flex; align-items: center; justify-content: space-between;
   cursor: pointer; text-align: left;
+  transition: border-color .35s var(--v-ease-soft), background .35s var(--v-ease-soft), transform var(--v-t-control) var(--v-ease-soft);
 }
+.v-select-trigger:active { transform: scale(.985); }
 .v-select-trigger:focus-visible {
   outline: 2px solid rgba(207,233,255,.45); outline-offset: 2px;
 }
@@ -981,6 +1279,17 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
   .vendr-landing .v-anim.v-grad-text { animation: none; opacity: 1; transform: none; filter: none; }
   .vendr-landing .v-glow { animation: none; }
   .vendr-landing .v-clock { animation: none; }
-  .vendr-landing .v-knob { animation: none; }
-  .vendr-landing .v-fill { animation: none; }
+
+  /* Everything above (and the blanket `*, *::before, *::after` rule near
+     the top of this file) already kills every transition/animation under
+     reduced motion. The one remaining gap: elements whose *base* (pre-
+     animation) styles are the hidden/collapsed state — killing their
+     animation leaves them stuck invisible instead of showing the real
+     content, exactly like .v-anim above. The founding grid is the only new
+     component with that shape (nodes start at opacity:0 and only reach
+     opacity:1 via the entrance keyframe), so it needs the same explicit
+     fallback. .v-fgrid::before (the pointer glow) doesn't need one — its
+     hidden state *is* the correct reduced-motion state, and the JS that
+     would reveal it already no-ops under reduced motion. */
+  .vendr-landing .v-fnode { opacity: 1; transform: none; }
 }
