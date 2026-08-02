@@ -12,7 +12,7 @@ vi.mock("@/lib/api", async () => {
 });
 
 // The shared jsdom mock (vitest.setup.ts) never fires its callback, so the
-// grid's "has this scrolled into view" gate would never open and the
+// runway bar's "has this scrolled into view" gate would never open and the
 // count-up effect would never run. Override it here to fire immediately —
 // this file wants to assert on the settled DOM state, not viewport timing.
 class ImmediateIntersectionObserver implements IntersectionObserver {
@@ -61,26 +61,35 @@ beforeEach(() => {
   })) as typeof window.matchMedia;
 });
 
-function claimedNodeCount(container: HTMLElement) {
-  return container.querySelectorAll(".v-fnode.claimed").length;
+function progressbar(container: HTMLElement) {
+  return container.querySelector('[role="progressbar"]') as HTMLElement;
 }
 
 describe("VendrFounding", () => {
   it("shows a non-zero, honest loading state before the stats request resolves", () => {
     fetchInsiderStatsMock.mockReturnValue(new Promise(() => {})); // never resolves
-    render(<VendrFounding />);
+    const { container } = render(<VendrFounding />);
 
     // Must never show a fake count while loading.
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.queryByText(/live count unavailable/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/checking live availability/i)).toBeInTheDocument();
+
+    const bar = progressbar(container);
+    expect(bar).toHaveClass("v-runway-loading");
+    expect(bar).not.toHaveAttribute("aria-valuenow");
   });
 
   it("shows a restrained unavailable message on failure, not a fake number", async () => {
     fetchInsiderStatsMock.mockRejectedValue(new Error("network down"));
-    render(<VendrFounding />);
+    const { container } = render(<VendrFounding />);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(/live count unavailable/i);
+    expect(await screen.findByText(/live count unavailable/i)).toBeInTheDocument();
     expect(screen.queryByText("37")).not.toBeInTheDocument();
+
+    const bar = progressbar(container);
+    expect(bar).toHaveClass("v-runway-error");
+    expect(bar).not.toHaveAttribute("aria-valuenow");
   });
 
   it("renders 0 claimed positions honestly", async () => {
@@ -88,8 +97,13 @@ describe("VendrFounding", () => {
     const { container } = render(<VendrFounding />);
 
     await waitFor(() => expect(screen.getByText("0")).toBeInTheDocument());
-    expect(claimedNodeCount(container)).toBe(0);
-    expect(container.querySelectorAll(".v-fnode")).toHaveLength(100);
+    expect(screen.getByText(/0 of 100 founding positions claimed/i)).toBeInTheDocument();
+    expect(screen.getByText(/100 positions remaining/i)).toBeInTheDocument();
+
+    const bar = progressbar(container);
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(bar).toHaveAttribute("aria-valuemin", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "100");
   });
 
   it("renders a partial claimed count", async () => {
@@ -97,7 +111,9 @@ describe("VendrFounding", () => {
     const { container } = render(<VendrFounding />);
 
     await waitFor(() => expect(screen.getByText("42")).toBeInTheDocument());
-    expect(claimedNodeCount(container)).toBe(42);
+    expect(screen.getByText(/42 of 100 founding positions claimed/i)).toBeInTheDocument();
+    expect(screen.getByText(/58 positions remaining/i)).toBeInTheDocument();
+    expect(progressbar(container)).toHaveAttribute("aria-valuenow", "42");
   });
 
   it("renders exactly 100 claimed positions at the cap", async () => {
@@ -105,8 +121,8 @@ describe("VendrFounding", () => {
     const { container } = render(<VendrFounding />);
 
     await waitFor(() => expect(screen.getByText("100")).toBeInTheDocument());
-    expect(claimedNodeCount(container)).toBe(100);
-    expect(container.querySelectorAll(".v-fnode")).toHaveLength(100);
+    expect(screen.getByText(/0 positions remaining/i)).toBeInTheDocument();
+    expect(progressbar(container)).toHaveAttribute("aria-valuenow", "100");
   });
 
   it("clamps a real count above 100 to all 100 positions claimed, and never shows a number bigger than the visual", async () => {
@@ -115,8 +131,8 @@ describe("VendrFounding", () => {
 
     await waitFor(() => expect(screen.getByText("100")).toBeInTheDocument());
     expect(screen.queryByText("137")).not.toBeInTheDocument();
-    expect(claimedNodeCount(container)).toBe(100);
-    expect(container.querySelectorAll(".v-fnode")).toHaveLength(100);
+    expect(screen.getByText(/100 of 100 founding positions claimed/i)).toBeInTheDocument();
+    expect(progressbar(container)).toHaveAttribute("aria-valuenow", "100");
   });
 
   it("re-fetches and updates the count when a signup succeeds elsewhere on the page", async () => {
@@ -128,6 +144,6 @@ describe("VendrFounding", () => {
     window.dispatchEvent(new CustomEvent("vendr:insider-signup"));
 
     await waitFor(() => expect(screen.getByText("11")).toBeInTheDocument());
-    expect(claimedNodeCount(container)).toBe(11);
+    expect(progressbar(container)).toHaveAttribute("aria-valuenow", "11");
   });
 });

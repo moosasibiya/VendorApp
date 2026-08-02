@@ -5,7 +5,7 @@ import { fetchInsiderStats } from "@/lib/api";
 import { useScrollReveal } from "./useScrollReveal";
 import { useInViewOnce } from "./useInViewOnce";
 import { useMagnetic } from "./useMagnetic";
-import { VendrFoundingGrid } from "./VendrFoundingGrid";
+import { VendrFoundingBar } from "./VendrFoundingBar";
 
 const FOUNDING_TOTAL = 100;
 
@@ -22,7 +22,7 @@ export function VendrFounding() {
   const countWrapRef = useScrollReveal<HTMLDivElement>();
   const ctaRef = useScrollReveal<HTMLDivElement>();
   const ctaLinkRef = useRef<HTMLAnchorElement>(null);
-  const [gridWrapRef, gridInView] = useInViewOnce<HTMLDivElement>(0.35);
+  const [runwayWrapRef, runwayInView] = useInViewOnce<HTMLDivElement>(0.35);
 
   useMagnetic(ctaLinkRef, 5);
 
@@ -51,14 +51,14 @@ export function VendrFounding() {
   }, []);
 
   // Founding status only ever covers the first 100 signups — clamp here so
-  // the "X / 100" readout and the constellation never show a number larger
+  // the "X / 100" readout and the runway bar never show a number larger
   // than the visual it's paired with. This is the real count, just capped
   // to what "founding" means; it is not a fabricated figure.
   const claimed =
     stats.status === "ready" ? Math.min(FOUNDING_TOTAL, Math.max(0, stats.insiderCount)) : null;
 
   useEffect(() => {
-    if (claimed === null || !gridInView) return;
+    if (claimed === null || !runwayInView) return;
     const el = countRef.current;
     if (!el) return;
 
@@ -79,7 +79,7 @@ export function VendrFounding() {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [claimed, gridInView]);
+  }, [claimed, runwayInView]);
 
   return (
     <section className="v-section v-founding" id="founding">
@@ -89,34 +89,44 @@ export function VendrFounding() {
         </span>
 
         <h2 className="vendr-reveal d1" ref={headRef}>
-          The first 100 get <span className="v-ital">founding</span> status. Forever.
+          The first 100 earn <span className="v-ital">founding</span> recognition.
         </h2>
 
         <p className="v-lead vendr-reveal d2" ref={leadRef}>
-          Priority placement. Reduced commission. Featured at launch.
+          Priority consideration. Insider recognition. Featured at launch.
         </p>
 
-        {/* Always the same wrapper (ref target for useScrollReveal's
-            one-shot IntersectionObserver) regardless of data state, so the
-            reveal still fires correctly even if the section first renders
-            in the error state and only succeeds later via retry. */}
-        <div className="v-count vendr-reveal d2" ref={countWrapRef}>
-          {stats.status === "error" ? (
-            <p className="v-founding-status" role="status">
-              Live count unavailable right now — your founding spot is still open.
-            </p>
-          ) : (
-            <>
-              <span className="v-got" ref={countRef} aria-live="polite">
-                {stats.status === "loading" ? "—" : "0"}
-              </span>
-              <span className="v-tot"> / 100</span>
-            </>
-          )}
-        </div>
+        {/* runwayWrapRef spans the number readout and the bar together —
+            not just the bar — so its "has this scrolled into view" gate
+            has enough height to reliably clear the intersection threshold.
+            The bar alone is too short a target: a normal scroll position
+            can leave a thin strip like that just under threshold and
+            permanently freeze the count-up on a stale value. */}
+        <div ref={runwayWrapRef}>
+          {/* Always the same wrapper (ref target for useScrollReveal's
+              one-shot IntersectionObserver) regardless of data state, so the
+              reveal still fires correctly even if the section first renders
+              in the error state and only succeeds later via retry. */}
+          <div className="v-count vendr-reveal d2" ref={countWrapRef}>
+            {stats.status === "error" ? (
+              <p className="v-founding-status" role="status">
+                Live count unavailable right now — your founding spot is still open.
+              </p>
+            ) : (
+              <>
+                {/* No aria-live here: the number updates every animation
+                    frame during count-up, and VendrFoundingBar's own
+                    role="status" caption below already announces the
+                    settled "{claimed} of 100" value once, accessibly. */}
+                <span className="v-got" ref={countRef}>
+                  {stats.status === "loading" ? "—" : "0"}
+                </span>
+                <span className="v-tot"> / 100</span>
+              </>
+            )}
+          </div>
 
-        <div ref={gridWrapRef}>
-          <VendrFoundingGrid claimed={claimed} reveal={gridInView} />
+          <VendrFoundingBar status={stats.status} claimed={claimed} />
         </div>
 
         <div className="vendr-reveal d3" ref={ctaRef} style={{ marginTop: 46 }}>

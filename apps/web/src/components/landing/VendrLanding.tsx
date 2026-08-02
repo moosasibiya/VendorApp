@@ -177,17 +177,18 @@ export function VendrLanding() {
         vec2 d = p - o;
         float ang = atan(d.x, -d.y);
         float dist = length(d);
-        float beams = pow(abs(sin(ang * 7.0 + uTime * 0.05)), 22.0) * 0.9
-                    + pow(abs(sin(ang * 13.0 - uTime * 0.035)), 46.0) * 0.7
-                    + pow(abs(sin(ang * 23.0 + uTime * 0.02)), 90.0) * 0.5;
+        // Keep the cinematic ray fan, but lock its angular phase so the rays
+        // remain stationary. The unrelated time-shifted screen-space dither
+        // that produced the travelling diagonal panels stays removed below.
+        float beams = pow(abs(sin(ang * 7.0)), 22.0) * 0.9
+                    + pow(abs(sin(ang * 13.0)), 46.0) * 0.7
+                    + pow(abs(sin(ang * 23.0)), 90.0) * 0.5;
         float fall = smoothstep(2.1, 0.12, dist);
         float energy = 0.10 + 0.95 * uLight;
         float ray = beams * fall * energy;
         float hue = clamp((p.x / aspect) + 0.5, 0.0, 1.0);
         vec3 rayCol = mix(mix(vec3(0.55, 0.72, 1.0), cViolet * 2.2, hue), cPink * 1.6, hue * hue);
         col += rayCol * ray * 0.34;
-        float cone = smoothstep(0.42 - 0.18 * uLight, 0.0, abs(ang)) * fall;
-        col += mix(cBlue, cPink, uLight) * cone * (0.05 + 0.5 * uLight);
         float pool = smoothstep(0.7, 0.0, length(vec2(p.x * 1.15, (vUv.y - 0.02) * 1.7)));
         col += mix(cViolet, cMag, uLight) * pool * uLight * 0.55;
         col += cBlue * 0.05 * (0.5 + 0.5 * sin(uTime * 0.4)) * smoothstep(1.4, 0.2, dist);
@@ -203,7 +204,6 @@ export function VendrLanding() {
         float r2 = hash(id2 + 3.3);
         dust += smoothstep(0.08, 0.0, length(f2 - vec2(hash(id2 + 2.7), fract(r2 * 9.1)))) * step(0.955, r2) * (0.4 + 0.6 * sin(uTime * (1.5 + r2 * 4.0) + r2 * 30.0)) * 0.7;
         col += vec3(0.75, 0.82, 1.0) * max(dust, 0.0) * fall * energy * 0.5;
-        col += hash(vUv * uRes + uTime) * 0.02 - 0.01;
         gl_FragColor = vec4(col, 1.0);
       }
     `;

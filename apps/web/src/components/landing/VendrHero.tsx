@@ -34,8 +34,8 @@ export function VendrHero() {
         className="v-lead v-anim"
         style={{ marginTop: 34, "--d": ".95s" } as CSSProperties}
       >
-        The trusted marketplace for <b>verified</b> photographers and videographers
-        in South Africa. No more ghosting. No more scams. <b>Just craft.</b>
+        We&apos;re building South Africa&apos;s marketplace for <b>verified</b> photographers
+        and videographers — designed to end ghosting and scams. <b>Just craft.</b>
       </p>
 
       {/* CTAs */}
@@ -49,7 +49,7 @@ export function VendrHero() {
           className="v-btn v-btn-outline"
         >
           I want to book creatives
-          <span className="v-arr" aria-hidden="true">-&gt;</span>
+          <span className="v-arr" aria-hidden="true">→</span>
         </a>
         <a
           href="#join"
@@ -57,17 +57,8 @@ export function VendrHero() {
           className="v-btn v-btn-ghost"
         >
           I am a creative
-          <span className="v-arr" aria-hidden="true">-&gt;</span>
+          <span className="v-arr" aria-hidden="true">→</span>
         </a>
-      </div>
-
-      {/* Scroll cue */}
-      <div
-        className="v-scroll-cue v-anim"
-        style={{ "--d": "1.35s" } as CSSProperties}
-        aria-hidden="true"
-      >
-        <span className="v-bar" />
       </div>
     </section>
   );

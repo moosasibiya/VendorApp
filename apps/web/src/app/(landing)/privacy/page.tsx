@@ -1,62 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import {
+  isPrivacyContentApproved,
+  PRIVACY_EFFECTIVE_DATE,
+  PRIVACY_SECTIONS,
+} from "@/content/legal/privacy-content";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description: "How Vendr Studios collects, uses, and protects your personal information.",
 };
 
-// ─── NOTICE TO LEGAL TEAM ────────────────────────────────────────────────────
-// All section bodies below are structural placeholders.
-// DO NOT publish this page with live traffic until every
-// [PENDING APPROVED LEGAL COPY] block has been replaced with
-// reviewed, POPIA-compliant text signed off by counsel.
-// ─────────────────────────────────────────────────────────────────────────────
-
-const SECTIONS: { heading: string; body: string }[] = [
-  {
-    heading: "1. Who We Are",
-    body: "[PENDING APPROVED LEGAL COPY — company name, registration number, registered address, information officer details]",
-  },
-  {
-    heading: "2. Information We Collect",
-    body: "[PENDING APPROVED LEGAL COPY — categories of personal information collected (name, email, phone, device/browser data, referral codes), lawful basis for collection under POPIA]",
-  },
-  {
-    heading: "3. How We Use Your Information",
-    body: "[PENDING APPROVED LEGAL COPY — purposes: prelaunch access management, product updates, referral tracking, communication]",
-  },
-  {
-    heading: "4. Sharing of Information",
-    body: "[PENDING APPROVED LEGAL COPY — third-party processors (email provider, hosting), no sale of personal data]",
-  },
-  {
-    heading: "5. Retention",
-    body: "[PENDING APPROVED LEGAL COPY — retention periods per category, deletion policy]",
-  },
-  {
-    heading: "6. Your Rights (POPIA)",
-    body: "[PENDING APPROVED LEGAL COPY — right of access, correction, deletion, objection; how to exercise rights; contact details for information officer]",
-  },
-  {
-    heading: "7. Cookies and Tracking",
-    body: "[PENDING APPROVED LEGAL COPY — cookies used, purpose, opt-out mechanism]",
-  },
-  {
-    heading: "8. Security",
-    body: "[PENDING APPROVED LEGAL COPY — technical and organisational measures]",
-  },
-  {
-    heading: "9. Changes to This Policy",
-    body: "[PENDING APPROVED LEGAL COPY — how changes are communicated]",
-  },
-  {
-    heading: "10. Contact",
-    body: "[PENDING APPROVED LEGAL COPY — information officer name, email address, physical address]",
-  },
-];
-
 export default function PrivacyPage() {
+  const approved = isPrivacyContentApproved();
   return (
     <div
       style={{
@@ -180,32 +136,38 @@ export default function PrivacyPage() {
               letterSpacing: "0.04em",
             }}
           >
-            Effective date: [PENDING APPROVED LEGAL COPY]
+            Effective date: {PRIVACY_EFFECTIVE_DATE ?? "[PENDING APPROVED LEGAL COPY]"}
           </p>
 
-          {/* Draft banner */}
-          <div
-            style={{
-              marginTop: 24,
-              padding: "12px 16px",
-              borderRadius: 8,
-              border: "1px solid rgba(201,169,110,.35)",
-              background: "rgba(201,169,110,.06)",
-              fontFamily: "Manrope, sans-serif",
-              fontSize: 12,
-              color: "rgba(201,169,110,.9)",
-              letterSpacing: "0.02em",
-              lineHeight: 1.6,
-            }}
-          >
-            <strong style={{ fontWeight: 600 }}>Draft — not yet approved.</strong>{" "}
-            This page is a structural placeholder. Legal copy is pending review. Do not treat this as a binding policy.
-          </div>
+          {/* Draft banner — driven by content/legal/privacy-content.ts, not a
+              separate flag: this can only ever stop rendering once every
+              placeholder section has actually been replaced with approved
+              copy, so there's no way to silently mark this "done" while
+              placeholder text is still live. */}
+          {!approved && (
+            <div
+              style={{
+                marginTop: 24,
+                padding: "12px 16px",
+                borderRadius: 8,
+                border: "1px solid rgba(201,169,110,.35)",
+                background: "rgba(201,169,110,.06)",
+                fontFamily: "Manrope, sans-serif",
+                fontSize: 12,
+                color: "rgba(201,169,110,.9)",
+                letterSpacing: "0.02em",
+                lineHeight: 1.6,
+              }}
+            >
+              <strong style={{ fontWeight: 600 }}>Draft — not yet approved.</strong>{" "}
+              This page is a structural placeholder. Legal copy is pending review. Do not treat this as a binding policy.
+            </div>
+          )}
         </div>
 
         {/* Sections */}
         <div style={{ display: "flex", flexDirection: "column", gap: "clamp(32px,5vw,48px)" }}>
-          {SECTIONS.map(({ heading, body }) => (
+          {PRIVACY_SECTIONS.map(({ heading, body }) => (
             <section key={heading}>
               <h2
                 style={{
