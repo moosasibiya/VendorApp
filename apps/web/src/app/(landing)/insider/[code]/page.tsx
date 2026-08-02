@@ -2,8 +2,7 @@
 
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-
-export const VENDR_REF_KEY = "vendr_ref";
+import { storeReferralCode } from "@/lib/referral-storage";
 
 export default function InsiderPage() {
   const params = useParams();
@@ -11,17 +10,11 @@ export default function InsiderPage() {
 
   useEffect(() => {
     const raw = typeof params.code === "string" ? params.code : "";
-    const code = raw.trim().toUpperCase();
+    if (raw) storeReferralCode(raw);
 
-    if (code) {
-      try {
-        localStorage.setItem(VENDR_REF_KEY, code);
-      } catch {
-        // localStorage unavailable (private browsing, storage quota, etc.) — proceed without storing
-      }
-    }
-
-    // Always redirect. An unknown or garbage code still sends the visitor to signup.
+    // Always redirect. An unknown or garbage code still sends the visitor to
+    // signup — storeReferralCode() silently drops anything that doesn't look
+    // like a real referral code, so there's nothing further to validate here.
     router.replace("/#join");
   }, [params.code, router]);
 

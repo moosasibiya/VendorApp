@@ -88,8 +88,9 @@ export function VendrPromise() {
             <span className="v-grad-text">One spotlight.</span>
           </h2>
           <p>
-            Built in South Africa, for South Africa. Where verified portfolios and real
-            contracts replace ghosting, surprise quotes, and chasing invoices.
+            Built in South Africa, for South Africa — a marketplace we&apos;re building to
+            replace ghosting, surprise quotes, and chasing invoices with verified
+            portfolios and structured bookings.
           </p>
         </div>
 
@@ -105,13 +106,17 @@ export function VendrPromise() {
               <span className="v-ital">not</span> faith.
             </h3>
             <p className="v-body">
-              Browse verified portfolios. Book securely. Your payment is protected until
-              the job is done. If they don&apos;t show, you get a full refund.
+              Vendr is being built so clients can book South African creatives with
+              confidence — verified portfolios, transparent rates, and protection
+              against no-shows, designed in from day one.
+            </p>
+            <p className="v-body" style={{ marginTop: -8, fontSize: 12.5, color: "var(--v-muted-dim)" }}>
+              What we&apos;re building toward:
             </p>
             <ul>
-              <li>Manually verified portfolios &amp; references</li>
+              <li>Verified portfolios &amp; references</li>
               <li>Transparent rates — no surprise quotes</li>
-              <li>Vendr-backed delivery guarantee</li>
+              <li>Delivery protections we&apos;re designing in</li>
               <li>One brief, multiple curated shortlists</li>
             </ul>
             <a
@@ -133,13 +138,16 @@ export function VendrPromise() {
               <span className="v-ital">Get</span> respected.
             </h3>
             <p className="v-body">
-              Your own profile. Your own rates. Paid within 48 hours. A verified badge
-              that separates you from the noise. Merit, not followers.
+              Vendr is being designed around your own profile, your own rates, and fast,
+              predictable payouts — with a verified badge to put merit ahead of followers.
+            </p>
+            <p className="v-body" style={{ marginTop: -8, fontSize: 12.5, color: "var(--v-muted-dim)" }}>
+              What we&apos;re building toward:
             </p>
             <ul>
               <li>Verified profile &amp; protected portfolio rights</li>
               <li>Briefs matched to your style, rate &amp; city</li>
-              <li>Contracts, milestones &amp; escrow — handled</li>
+              <li>Contracts, milestones &amp; escrow — in design</li>
               <li>Community of South Africa&apos;s working creatives</li>
             </ul>
             <a

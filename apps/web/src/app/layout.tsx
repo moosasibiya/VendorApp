@@ -79,11 +79,11 @@ export const metadata: Metadata = {
     template: "%s | Vendr Studios",
   },
   description:
-    "A premium South African marketplace for discovering and booking verified creative talent.",
+    "A premium South African marketplace for verified creative talent — coming soon. Join the Insider Programme for early access.",
   openGraph: {
     title: "Vendr Studios",
     description:
-      "Discover and book verified photographers, videographers, and creative talent across South Africa.",
+      "Building a marketplace for verified photographers, videographers, and creative talent across South Africa. Join the Insider Programme.",
     url: "/",
     siteName: "Vendr Studios",
     type: "website",
@@ -92,7 +92,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Vendr Studios",
     description:
-      "A premium South African marketplace for discovering and booking verified creative talent.",
+      "A South African marketplace for verified creative talent — coming soon.",
   },
 };
 

@@ -1,58 +1,49 @@
-import { render } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import ConfirmedPage from "./page";
 
-const replaceMock = vi.fn();
-let searchParams = new URLSearchParams();
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: replaceMock, push: vi.fn() }),
-  useSearchParams: () => searchParams,
-}));
-
-beforeEach(() => {
-  replaceMock.mockClear();
-  searchParams = new URLSearchParams();
-});
-
+// The confirmed page is a static, parameter-free acknowledgement — no
+// router/searchParams mocking needed at all (that's the point: the old
+// contract required a `?code=` query string to render anything and
+// redirected home without it; the new one needs nothing and is safe for
+// anyone to land on directly).
 describe("ConfirmedPage", () => {
-  it("redirects home and renders nothing when there is no verified signup data", () => {
-    const { container } = render(<ConfirmedPage />);
+  it("renders a generic confirmation with no query parameters and no redirect", () => {
+    render(<ConfirmedPage />);
 
-    expect(replaceMock).toHaveBeenCalledWith("/");
-    expect(container.textContent).toBe("");
+    expect(screen.getByText(/on the list/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/check your email/i),
+    ).toBeInTheDocument();
   });
 
-  it("shows the real 100-seat founding total, never a fabricated number", () => {
-    searchParams = new URLSearchParams({
-      code: "JODOE01",
-      link: "https://vendr.studio/insider/JODOE01",
-      name: "Jo",
-      num: "5",
-    });
-
+  it("never renders a fabricated position, referral code, or invite link", () => {
     const { container } = render(<ConfirmedPage />);
 
-    expect(replaceMock).not.toHaveBeenCalled();
-    // Real founding position from the signup response, not the old "47" placeholder.
-    expect(container.textContent).toContain("005");
-    // Real founding-programme size (matches PrelaunchService.getStats()), not
-    // the old hardcoded "500".
-    expect(container.textContent).toContain("100");
-    expect(container.textContent).not.toContain("500");
+    // The old contract showed "#042 of 100 founding seats" and a referral
+    // code/invite-link card sourced entirely from the URL query string.
+    // None of that data exists in the new generic API response, so none of
+    // it should appear here.
+    expect(container.textContent).not.toMatch(/#\d{3}/);
+    expect(screen.queryByText(/your founding position/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/your referral details/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/your code/i)).not.toBeInTheDocument();
+    // No copy affordance for a code/link — because there's no code/link data
+    // on this page to copy (it arrives by email, not in the URL).
+    expect(screen.queryByRole("button", { name: /copy/i })).not.toBeInTheDocument();
   });
 
-  it("falls back to position 1 rather than a fake default when num is missing", () => {
-    searchParams = new URLSearchParams({
-      code: "JODOE01",
-      link: "https://vendr.studio/insider/JODOE01",
-      name: "Jo",
-    });
+  it("never reveals duplicate or existing-member status", () => {
+    render(<ConfirmedPage />);
 
-    const { container } = render(<ConfirmedPage />);
+    expect(screen.queryByText(/already/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/duplicate/i)).not.toBeInTheDocument();
+  });
 
-    expect(replaceMock).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("001");
-    expect(container.textContent).not.toContain("047");
+  it("links back home and to the signup section", () => {
+    render(<ConfirmedPage />);
+
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /sign up/i })).toHaveAttribute("href", "/#join");
   });
 });
