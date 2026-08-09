@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "lucide-react": "^0.562.0",
+    "lucide-react": "^1.28.0",
     "material-symbols": "^0.40.2",
     "next": "16.2.12",
     "react": "19.2.4",
