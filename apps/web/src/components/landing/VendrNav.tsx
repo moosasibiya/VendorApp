@@ -1,22 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRunwaySnapshot } from "./runwayStore";
 
 export function VendrNav() {
-  const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const s = window.scrollY;
-      setScrolled(s > 30);
-      const docH = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(docH > 0 ? Math.min(100, (s / docH) * 100) : 0);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const { scrolled } = useRunwaySnapshot();
 
   const scrollToJoin = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -25,7 +12,10 @@ export function VendrNav() {
 
   return (
     <header className={`v-header${scrolled ? " scrolled" : ""}`} aria-label="Vendr navigation">
-      <div className="v-progress" style={{ width: `${progress}%` }} />
+      {/* Width reads the shared --v-scroll CSS var directly (set by the
+          runway progress driver in VendrLanding) instead of tracking scroll
+          state in React, so this bar updates without triggering re-renders. */}
+      <div className="v-progress" aria-hidden="true" />
 
       <a href="#top" className="v-logo">
         VENDR<span>.</span>STUDIO

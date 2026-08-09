@@ -21,6 +21,8 @@ const ROUTE_GROUPS: DevRouteGroup[] = [
     title: "Prelaunch",
     routes: [
       { label: "Landing", href: "/" },
+      // /confirmed is a static, parameter-free acknowledgement page (see its
+      // own file comment) — no preview query string needed to view it.
       { label: "Confirmed", href: "/confirmed" },
     ],
   },

@@ -32,4 +32,18 @@ export default tseslint.config(
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },
+  {
+    // e2e tests assert on supertest HTTP responses, and unit specs mock the
+    // Prisma/service boundary with jest.fn()s — both are inherently
+    // `any`-typed (dynamic JSON bodies, mocked call args) — typing every
+    // access adds boilerplate without catching real bugs, unlike in
+    // production code.
+    files: ['test/**/*.ts', '**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+    },
+  },
 );

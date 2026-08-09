@@ -16,40 +16,32 @@ export function VendrHero() {
       {/* Glow orb */}
       <div className="v-glow" aria-hidden="true" />
 
-      {/* Eyebrow */}
-      <span
-        className="v-eyebrow v-anim"
-        style={{ "--d": ".5s" } as CSSProperties}
-      >
-        Launching 01 · 07 · 2026
-      </span>
-
       {/* Headline */}
       <h1 aria-label="Before the light, there is darkness.">
         <span className="v-line">
-          <i className="v-anim" style={{ "--d": ".7s" } as CSSProperties}>Before the light,</i>
+          <i className="v-anim" style={{ "--d": ".5s" } as CSSProperties}>Before the light,</i>
         </span>
         <span className="v-line">
-          <i className="v-anim" style={{ "--d": ".85s" } as CSSProperties}>there is</i>
+          <i className="v-anim" style={{ "--d": ".62s" } as CSSProperties}>there is</i>
         </span>
         <span className="v-line">
-          <i className="v-anim v-grad-text" style={{ "--d": "1s" } as CSSProperties}>darkness.</i>
+          <i className="v-anim v-grad-text" style={{ "--d": ".74s" } as CSSProperties}>darkness.</i>
         </span>
       </h1>
 
       {/* Lead */}
       <p
         className="v-lead v-anim"
-        style={{ marginTop: 34, "--d": "1.25s" } as CSSProperties}
+        style={{ marginTop: 34, "--d": ".95s" } as CSSProperties}
       >
-        The trusted marketplace for <b>verified</b> photographers and videographers
-        in South Africa. No more ghosting. No more scams. <b>Just craft.</b>
+        We&apos;re building South Africa&apos;s marketplace for <b>verified</b> photographers
+        and videographers — designed to end ghosting and scams. <b>Just craft.</b>
       </p>
 
       {/* CTAs */}
       <div
-        className="v-anim"
-        style={{ display: "flex", gap: 14, flexWrap: "wrap", justifyContent: "center", marginTop: 40, "--d": "1.45s" } as CSSProperties}
+        className="v-hero-actions v-anim"
+        style={{ "--d": "1.15s" } as CSSProperties}
       >
         <a
           href="#join"
@@ -68,8 +60,6 @@ export function VendrHero() {
           <span className="v-arr" aria-hidden="true">→</span>
         </a>
       </div>
-
-      {/* Scroll cue */}
     </section>
   );
 }

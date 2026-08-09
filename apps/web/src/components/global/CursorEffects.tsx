@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 
-const INTERACTIVE_SELECTOR =
-  "a, button, [role='button'], summary, input, textarea, select, label";
-const SEARCH_FOCUS_SELECTOR = "input, textarea, select";
+const CLICKABLE_SELECTOR =
+  "a, button, [role='button'], [role='option'], summary, select, label, .v-card";
+const TEXT_SELECTOR = "input, textarea";
 
 export default function CursorEffects() {
   useEffect(() => {
@@ -13,113 +13,130 @@ export default function CursorEffects() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
 
-    if (!finePointer) {
+    // Reduced motion (or a touch/coarse pointer) means no custom cursor at
+    // all — critically, that also means never adding "has-custom-cursor",
+    // so the native cursor is left alone rather than hidden with nothing
+    // to replace it.
+    if (!finePointer || reducedMotion) {
       return;
     }
 
     document.body.classList.add("has-custom-cursor");
-    if (reducedMotion) {
-      return () => {
-        document.body.classList.remove("has-custom-cursor");
-        document.body.classList.remove("cursor-hover");
-      };
-    }
 
-    const cursor = document.getElementById("app-cursor");
+    const dot = document.getElementById("app-cursor-dot");
     const ring = document.getElementById("app-cursor-ring");
-    if (!cursor || !ring) {
-      return;
+    if (!dot || !ring) {
+      return () => document.body.classList.remove("has-custom-cursor");
     }
 
     let pointerX = window.innerWidth / 2;
     let pointerY = window.innerHeight / 2;
+    let dotX = pointerX;
+    let dotY = pointerY;
     let ringX = pointerX;
     let ringY = pointerY;
+    let opacity = 0;
+    // Hidden until the pointer actually moves inside the viewport, and
+    // faded back out over a text field (where the native caret takes over)
+    // or once the pointer leaves the window entirely.
+    let overWindow = false;
+    let overText = false;
     let frameId = 0;
-
-    const setPointer = (x: number, y: number) => {
-      pointerX = x;
-      pointerY = y;
-      cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    };
+    let hidden = document.hidden;
 
     const onMouseMove = (event: MouseEvent) => {
-      setPointer(event.clientX, event.clientY);
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      overWindow = true;
     };
 
-    const onMouseLeave = () => {
-      document.body.classList.remove("cursor-hover");
-      cursor.style.opacity = "0";
-      ring.style.opacity = "0";
+    // Backgrounded tabs still get an occasional rAF tick from the browser,
+    // but there's nothing to animate toward while hidden — skip the work
+    // entirely rather than recomputing an unseen cursor position.
+    const onVisibilityChange = () => {
+      hidden = document.hidden;
     };
 
-    const onMouseEnter = () => {
-      cursor.style.opacity = "1";
-      ring.style.opacity = "1";
+    // mouseleave/mouseenter on the document (unlike mouseout/mouseover,
+    // which bubble from every element the pointer crosses) only fire when
+    // the pointer actually leaves or re-enters the viewport.
+    const onWindowLeave = () => {
+      overWindow = false;
+    };
+    const onWindowEnter = () => {
+      overWindow = true;
     };
 
     const onPointerOver = (event: Event) => {
-      if ((event.target as Element | null)?.closest(INTERACTIVE_SELECTOR)) {
+      const target = event.target as Element | null;
+      if (target?.closest(TEXT_SELECTOR)) {
+        overText = true;
+        document.body.classList.remove("cursor-hover");
+      } else if (target?.closest(CLICKABLE_SELECTOR)) {
+        overText = false;
         document.body.classList.add("cursor-hover");
       }
     };
 
     const onPointerOut = (event: Event) => {
-      if ((event.target as Element | null)?.closest(INTERACTIVE_SELECTOR)) {
+      const target = event.target as Element | null;
+      if (target?.closest(TEXT_SELECTOR)) {
+        overText = false;
+      } else if (target?.closest(CLICKABLE_SELECTOR)) {
         document.body.classList.remove("cursor-hover");
       }
     };
 
-    const onFocusIn = (event: FocusEvent) => {
-      if ((event.target as Element | null)?.closest(SEARCH_FOCUS_SELECTOR)) {
-        document.body.classList.add("csearch");
+    const animate = () => {
+      if (hidden) {
+        frameId = window.requestAnimationFrame(animate);
+        return;
       }
+
+      // Dot tracks tightly (feels precise); the ring trails with more lag
+      // (feels weighted) — the gap between the two is what reads as
+      // "premium" rather than a cursor rigidly glued to the pointer.
+      dotX += (pointerX - dotX) * 0.35;
+      dotY += (pointerY - dotY) * 0.35;
+      ringX += (pointerX - ringX) * 0.14;
+      ringY += (pointerY - ringY) * 0.14;
+
+      const targetOpacity = overWindow && !overText ? 1 : 0;
+      opacity += (targetOpacity - opacity) * 0.2;
+
+      dot.style.transform = `translate3d(${dotX}px, ${dotY}px, 0) translate(-50%, -50%)`;
+      ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
+      dot.style.opacity = String(opacity);
+      ring.style.opacity = String(opacity * 0.9);
+
+      frameId = window.requestAnimationFrame(animate);
     };
 
-    const onFocusOut = (event: FocusEvent) => {
-      if ((event.target as Element | null)?.closest(SEARCH_FOCUS_SELECTOR)) {
-        document.body.classList.remove("csearch");
-      }
-    };
-
-    const animateRing = () => {
-      ringX += (pointerX - ringX) * 0.16;
-      ringY += (pointerY - ringY) * 0.16;
-      ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
-      frameId = window.requestAnimationFrame(animateRing);
-    };
-
-    setPointer(pointerX, pointerY);
-    ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
-    frameId = window.requestAnimationFrame(animateRing);
+    frameId = window.requestAnimationFrame(animate);
 
     window.addEventListener("mousemove", onMouseMove, { passive: true });
-    window.addEventListener("mouseout", onMouseLeave);
-    window.addEventListener("mouseover", onMouseEnter);
+    document.addEventListener("mouseleave", onWindowLeave);
+    document.addEventListener("mouseenter", onWindowEnter);
     document.addEventListener("mouseover", onPointerOver);
     document.addEventListener("mouseout", onPointerOut);
-    document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("focusout", onFocusOut);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       window.cancelAnimationFrame(frameId);
       window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseout", onMouseLeave);
-      window.removeEventListener("mouseover", onMouseEnter);
+      document.removeEventListener("mouseleave", onWindowLeave);
+      document.removeEventListener("mouseenter", onWindowEnter);
       document.removeEventListener("mouseover", onPointerOver);
       document.removeEventListener("mouseout", onPointerOut);
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("focusout", onFocusOut);
-      document.body.classList.remove("has-custom-cursor");
-      document.body.classList.remove("cursor-hover");
-      document.body.classList.remove("csearch");
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.body.classList.remove("has-custom-cursor", "cursor-hover");
     };
   }, []);
 
   return (
     <>
-      <div aria-hidden="true" id="app-cursor" />
       <div aria-hidden="true" id="app-cursor-ring" />
+      <div aria-hidden="true" id="app-cursor-dot" />
     </>
   );
 }

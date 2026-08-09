@@ -1,12 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Min,
-  validateSync,
-} from 'class-validator';
+import { IsEnum, IsOptional, IsString, validateSync } from 'class-validator';
 
 enum NodeEnv {
   Development = 'development',
@@ -23,10 +16,6 @@ class EnvironmentVariables {
   @IsString()
   DATABASE_URL!: string;
 
-  // Auth tokens — required for any signed token to work
-  @IsString()
-  AUTH_TOKEN_SECRET!: string;
-
   @IsOptional()
   @IsString()
   RESEND_API_KEY?: string;
@@ -42,19 +31,6 @@ class EnvironmentVariables {
   // PORT is handled at runtime with a default fallback — skip class-validator for it
   PORT?: string;
 
-  // Google OAuth — required if Google login is used
-  @IsOptional()
-  @IsString()
-  GOOGLE_CLIENT_ID?: string;
-
-  @IsOptional()
-  @IsString()
-  GOOGLE_CLIENT_SECRET?: string;
-
-  @IsOptional()
-  @IsString()
-  GOOGLE_OAUTH_REDIRECT_URI?: string;
-
   @IsOptional()
   @IsString()
   UPSTASH_REDIS_REST_URL?: string;
@@ -64,8 +40,23 @@ class EnvironmentVariables {
   UPSTASH_REDIS_REST_TOKEN?: string;
 }
 
-// Required vars that must be non-empty strings (cannot be expressed cleanly with class-validator alone)
-const REQUIRED_ENV_VARS: (keyof NodeJS.ProcessEnv)[] = ['DATABASE_URL', 'AUTH_TOKEN_SECRET'];
+// Always required in every environment
+const REQUIRED_ENV_VARS: (keyof NodeJS.ProcessEnv)[] = ['DATABASE_URL'];
+
+// Required in production — missing any of these at startup is a misconfiguration,
+// not a runtime error to be swallowed silently.
+const REQUIRED_IN_PRODUCTION: (keyof NodeJS.ProcessEnv)[] = [
+  'WEB_ORIGIN', // invite links and email redirects point here
+  'RESEND_API_KEY', // transactional email
+  'EMAIL_FROM', // sender address
+  // Without these, RateLimitService silently falls back to a process-local
+  // in-memory limiter — the only defense on the one public write endpoint
+  // (POST /prelaunch/insiders) — which doesn't hold up under horizontal
+  // scaling. Deployment topology isn't pinned down yet, so this is enforced
+  // unconditionally rather than assumed safe.
+  'UPSTASH_REDIS_REST_URL',
+  'UPSTASH_REDIS_REST_TOKEN',
+];
 
 export function validateEnv(): void {
   const missing = REQUIRED_ENV_VARS.filter((key) => {
@@ -78,6 +69,21 @@ export function validateEnv(): void {
       `Missing required environment variables: ${missing.join(', ')}\n` +
         `Copy apps/api/.env.example to apps/api/.env and fill in the values.`,
     );
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    const missingProd = REQUIRED_IN_PRODUCTION.filter((key) => {
+      const val = process.env[key]?.trim();
+      return !val;
+    });
+
+    if (missingProd.length > 0) {
+      throw new Error(
+        `Missing required production environment variables: ${missingProd.join(', ')}\n` +
+          `These must be set before starting the server in production.\n` +
+          `See apps/api/.env.example for descriptions.`,
+      );
+    }
   }
 
   const validated = plainToInstance(EnvironmentVariables, process.env, {

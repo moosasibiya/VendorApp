@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CreateInsiderDto } from './dto/create-insider.dto';
-import { CreatePrelaunchLeadDto } from './dto/create-prelaunch-lead.dto';
 import { PrelaunchService } from './prelaunch.service';
 
 type RequestWithMeta = {
@@ -13,22 +13,6 @@ type RequestWithMeta = {
 @Controller('prelaunch')
 export class PrelaunchController {
   constructor(private readonly prelaunchService: PrelaunchService) {}
-
-  @Post('leads')
-  async createLead(
-    @Body() input: CreatePrelaunchLeadDto,
-    @Req() req: RequestWithMeta,
-  ) {
-    const lead = await this.prelaunchService.createLead(input, {
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
-
-    return {
-      data: lead,
-      message: 'You are on the Vendr Studios launch list.',
-    };
-  }
 
   @Post('insiders')
   async createInsider(
@@ -49,14 +33,13 @@ export class PrelaunchController {
   }
 
   @Get('stats')
-  async getStats() {
-    return { data: await this.prelaunchService.getStats() };
-  }
-
-  @Get('referrals/:code')
-  async getReferral(@Param('code') code: string) {
-    return {
-      data: await this.prelaunchService.findReferral(code),
-    };
+  async getStats(@Res({ passthrough: true }) response: Response) {
+    const data = await this.prelaunchService.getStats();
+    // The web client always fetches this with cache: "no-store", so this
+    // header's only consumer is a CDN/reverse proxy placed in front of the
+    // API (if one exists) — actual DB-hit protection is the service's own
+    // in-process TTL cache above, which applies regardless of client headers.
+    response.setHeader('Cache-Control', 'public, max-age=10');
+    return { data };
   }
 }

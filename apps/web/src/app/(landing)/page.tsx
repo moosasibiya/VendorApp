@@ -4,12 +4,12 @@ import { VendrLanding } from "@/components/landing/VendrLanding";
 export const metadata: Metadata = {
   title: "VENDR.STUDIO — Where Moments Meet Creatives",
   description:
-    "South Africa's first verified marketplace for booking photographers and videographers. No more ghosting. No more scams. Launching 1 July 2026.",
+    "South Africa's marketplace for verified photographers and videographers — launching soon. Join the Insider Programme for early access.",
   alternates: { canonical: "https://vendr.studio/" },
   openGraph: {
     title: "VENDR.STUDIO — Where Moments Meet Creatives",
     description:
-      "Join the Insider Programme for early access before the 1 July 2026 launch.",
+      "Join the Insider Programme for early access before launch.",
     url: "https://vendr.studio/",
     siteName: "Vendr Studios",
     type: "website",

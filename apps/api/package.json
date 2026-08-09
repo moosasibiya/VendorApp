@@ -5,9 +5,11 @@
   "author": "",
   "private": true,
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "nest start --watch",
-    "prebuild": "pnpm --dir ../.. --filter @vendorapp/shared build",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
@@ -21,34 +23,25 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:migrate": "prisma migrate dev --schema prisma/schema.prisma",
-    "db:reset": "prisma migrate reset --force --schema prisma/schema.prisma --skip-generate && pnpm run prisma:generate && pnpm run db:seed:core",
+    "db:reset": "prisma migrate reset --force --schema prisma/schema.prisma --skip-generate && pnpm run prisma:generate",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",
     "prisma:migrate:dev": "prisma migrate dev --schema prisma/schema.prisma",
     "prisma:migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "migrate:status": "prisma migrate status --schema prisma/schema.prisma",
-    "type-check": "tsc -p tsconfig.json --noEmit",
-    "db:import:users": "ts-node --transpile-only scripts/import-users-json.ts",
-    "db:seed:core": "ts-node --transpile-only scripts/seed-core-data.ts"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",
-    "@nestjs/platform-socket.io": "^11.1.16",
-    "@nestjs/websockets": "^11.1.16",
     "@prisma/client": "^6.12.0",
     "@upstash/redis": "^1.35.6",
-    "@vendorapp/shared": "workspace:*",
-    "bcryptjs": "^3.0.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
-    "google-auth-library": "^9.15.1",
-    "otplib": "^12.0.1",
     "reflect-metadata": "^0.2.2",
     "resend": "^6.9.3",
-    "rxjs": "^7.8.1",
-    "socket.io": "^4.8.3"
+    "rxjs": "^7.8.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

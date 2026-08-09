@@ -1,18 +1,21 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import {
-  Prisma,
-  PrelaunchInsiderStatus,
-  PrelaunchLeadInterest,
-} from '@prisma/client';
+import { Prisma, PrelaunchLead, PrelaunchLeadInterest } from '@prisma/client';
 import { MailerService } from '../mailer/mailer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import { CreateInsiderDto } from './dto/create-insider.dto';
-import { CreatePrelaunchLeadDto } from './dto/create-prelaunch-lead.dto';
 
 type LeadContext = {
   ipAddress?: string | null;
   userAgent?: string | null;
+};
+
+// Minimal structural type satisfied by both PrismaService and a $transaction
+// callback's tx client, so computeFoundingPosition can run on either.
+type LeadRankClient = {
+  prelaunchLead: {
+    count: (args: { where: Prisma.PrelaunchLeadWhereInput }) => Promise<number>;
+  };
 };
 
 @Injectable()
@@ -24,70 +27,6 @@ export class PrelaunchService {
     private readonly rateLimitService: RateLimitService,
     private readonly mailerService: MailerService,
   ) {}
-
-  async createLead(input: CreatePrelaunchLeadDto, context?: LeadContext) {
-    await this.enforceLeadRateLimit(context?.ipAddress);
-
-    const email = input.email.trim();
-    const emailNormalized = email.toLowerCase();
-    const interestType = this.normalizeInterest(input.interestType);
-    const source = input.source?.trim() || 'PRELAUNCH_PAGE';
-    const firstName = input.name?.trim().split(/\s+/)[0] || 'INSIDER';
-    const referralCode = await this.generateReferralCode(firstName);
-
-    try {
-      const lead = await this.prisma.prelaunchLead.upsert({
-        where: { emailNormalized },
-        update: {
-          ...(input.name ? { name: input.name } : {}),
-          interestType,
-          source,
-          ipAddress: context?.ipAddress ?? null,
-          userAgent: context?.userAgent ?? null,
-        },
-        create: {
-          email,
-          emailNormalized,
-          name: input.name ?? null,
-          firstName: input.name?.trim().split(/\s+/)[0] ?? '',
-          lastName: input.name?.trim().split(/\s+/).slice(1).join(' ') ?? '',
-          phoneNumber: '',
-          referralCode,
-          interestType,
-          source,
-          ipAddress: context?.ipAddress ?? null,
-          userAgent: context?.userAgent ?? null,
-        },
-      });
-
-      return {
-        id: lead.id,
-        email: lead.email,
-        interestType: lead.interestType,
-        source: lead.source,
-        createdAt: lead.createdAt.toISOString(),
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const existing = await this.prisma.prelaunchLead.findUnique({
-          where: { emailNormalized },
-        });
-        if (existing) {
-          return {
-            id: existing.id,
-            email: existing.email,
-            interestType: existing.interestType,
-            source: existing.source,
-            createdAt: existing.createdAt.toISOString(),
-          };
-        }
-      }
-      throw error;
-    }
-  }
 
   async createInsider(input: CreateInsiderDto, context?: LeadContext) {
     await this.enforceLeadRateLimit(context?.ipAddress);
@@ -122,39 +61,98 @@ export class PrelaunchService {
       );
     }
 
+    // Check for an existing signup by this email
     const existing = await this.prisma.prelaunchLead.findUnique({
       where: { emailNormalized: email },
     });
     if (existing) {
-      return this.toInsiderResponse(existing, true);
+      return this.toDuplicateResponse(existing);
     }
 
     const referralCode = await this.generateReferralCode(input.firstName);
-    const lead = await this.prisma.prelaunchLead.create({
-      data: {
-        email,
-        emailNormalized: email,
-        name: `${input.firstName.trim()} ${input.lastName.trim()}`.trim(),
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        phoneNumber,
-        userType: input.userType,
-        referralCode,
-        referredBy: referredBy ?? null,
-        interestType:
-          input.userType === 'ARTIST'
-            ? PrelaunchLeadInterest.CREATIVE
-            : PrelaunchLeadInterest.CLIENT,
-        source: 'INSIDER_PROGRAMME',
-        ipAddress: context?.ipAddress ?? null,
-        userAgent: context?.userAgent ?? null,
-      },
-    });
+
+    let lead: PrelaunchLead;
+    let foundingPosition: number;
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        // The email/emailNormalized unique constraint is what makes this whole
+        // operation idempotent under concurrency: two simultaneous signups for
+        // the same address race here, and only one create() can ever succeed.
+        // Referral crediting below only ever runs for the winner (the loser
+        // throws and is handled in the catch block), so a retried or duplicate
+        // request can never credit a referrer twice.
+        const newLead = await tx.prelaunchLead.create({
+          data: {
+            email,
+            emailNormalized: email,
+            name: `${input.firstName.trim()} ${input.lastName.trim()}`.trim(),
+            firstName: input.firstName.trim(),
+            lastName: input.lastName.trim(),
+            phoneNumber,
+            userType: input.userType,
+            referralCode,
+            referredBy: referredBy ?? null,
+            // Marks this signup's referral bonus as already applied. This row
+            // is only ever created once (guarded by the unique constraint
+            // above), so there's no future path that re-runs this block for
+            // the same lead and credits its referrer a second time.
+            referralCreditedAt: referrer ? new Date() : null,
+            interestType:
+              input.userType === 'ARTIST'
+                ? PrelaunchLeadInterest.CREATIVE
+                : PrelaunchLeadInterest.CLIENT,
+            source: 'INSIDER_PROGRAMME',
+            ipAddress: context?.ipAddress ?? null,
+            userAgent: context?.userAgent ?? null,
+          },
+        });
+
+        if (referrer) {
+          // Single atomic statement: referralCount always increments by
+          // exactly one; referralCreditedAt is populated only the first time
+          // (COALESCE leaves an existing value untouched). A plain
+          // `col = col + 1` UPDATE is row-locked for its duration by Postgres
+          // regardless of isolation level, so concurrent referrals of the same
+          // person can't lose an update the way a read-then-write in
+          // application code could.
+          await tx.$executeRaw`
+            UPDATE "prelaunch_leads"
+            SET "referralCount" = "referralCount" + 1,
+                "referralCreditedAt" = COALESCE("referralCreditedAt", NOW())
+            WHERE id = ${referrer.id}
+          `;
+        }
+
+        const position = await this.computeFoundingPosition(tx, newLead);
+        return { lead: newLead, foundingPosition: position };
+      });
+      lead = result.lead;
+      foundingPosition = result.foundingPosition;
+    } catch (error) {
+      if (this.isUniqueEmailViolation(error)) {
+        // Lost a create-vs-create race against a concurrent request for this
+        // exact email. The other request's insert won and the whole
+        // transaction here rolled back (nothing was credited) — fall back to
+        // the same duplicate response the early-return above would have given
+        // if it had seen that row in time.
+        const winner = await this.prisma.prelaunchLead.findUnique({
+          where: { emailNormalized: email },
+        });
+        if (winner) {
+          return this.toDuplicateResponse(winner);
+        }
+      }
+      throw error;
+    }
+
+    const inviteLink = this.buildInviteLink(lead.referralCode);
 
     void this.mailerService
       .sendInsiderWelcome(lead.email, {
         firstName: lead.firstName,
         userType: lead.userType,
+        referralCode: lead.referralCode,
+        inviteLink,
       })
       .catch((error: unknown) => {
         this.logger.warn(
@@ -166,41 +164,52 @@ export class PrelaunchService {
         );
       });
 
-    return this.toInsiderResponse(lead, false);
+    return this.toInsiderResponse(lead, false, foundingPosition);
   }
 
-  async findReferral(code: string) {
-    const referralCode = code.trim().toUpperCase();
-    const lead = await this.prisma.prelaunchLead.findUnique({
-      where: { referralCode },
-      select: {
-        firstName: true,
-        userType: true,
-        insiderStatus: true,
-        referralCode: true,
+  private async toDuplicateResponse(existing: PrelaunchLead) {
+    const foundingPosition = await this.computeFoundingPosition(
+      this.prisma,
+      existing,
+    );
+    return this.toInsiderResponse(existing, true, foundingPosition);
+  }
+
+  // foundingPosition is never stored — it's a live rank, recomputed on every
+  // read from (referralCount DESC, createdAt ASC, id ASC): most-referrals-first,
+  // ties broken by signup order and then by id for full determinism. A referral
+  // credit therefore moves its referrer up the list the next time their
+  // position is computed, with no separate "recalculate everyone" step needed.
+  private async computeFoundingPosition(
+    client: LeadRankClient,
+    lead: { referralCount: number; createdAt: Date; id: string },
+  ): Promise<number> {
+    const ahead = await client.prelaunchLead.count({
+      where: {
+        source: 'INSIDER_PROGRAMME',
+        OR: [
+          { referralCount: { gt: lead.referralCount } },
+          {
+            referralCount: lead.referralCount,
+            createdAt: { lt: lead.createdAt },
+          },
+          {
+            referralCount: lead.referralCount,
+            createdAt: lead.createdAt,
+            id: { lt: lead.id },
+          },
+        ],
       },
     });
-    if (!lead) {
-      return { valid: false, referralCode };
-    }
-    return {
-      valid: true,
-      referralCode: lead.referralCode,
-      referrerFirstName: lead.firstName || 'An Insider',
-      referrerType: lead.userType,
-      referrerVerified: lead.insiderStatus === PrelaunchInsiderStatus.VERIFIED,
-    };
+    return ahead + 1;
   }
 
-  private normalizeInterest(value: string | undefined): PrelaunchLeadInterest {
-    if (
-      value === PrelaunchLeadInterest.CREATIVE ||
-      value === PrelaunchLeadInterest.CLIENT ||
-      value === PrelaunchLeadInterest.AGENCY
-    ) {
-      return value;
-    }
-    return PrelaunchLeadInterest.GENERAL;
+  private isUniqueEmailViolation(error: unknown): boolean {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+    if (error.code !== 'P2002') return false;
+    const target = (error.meta as { target?: unknown } | undefined)?.target;
+    const fields = Array.isArray(target) ? target : [target];
+    return fields.some((f) => f === 'email' || f === 'emailNormalized');
   }
 
   private async enforceLeadRateLimit(ipAddress?: string | null): Promise<void> {
@@ -242,6 +251,12 @@ export class PrelaunchService {
     return `${prefix}-${Date.now().toString(36).slice(-6).toUpperCase()}`;
   }
 
+  // Single source of truth for invite link construction.
+  // Consumed by toInsiderResponse (API response) and sendInsiderWelcome (email).
+  private buildInviteLink(referralCode: string): string {
+    return `${this.getWebOrigin()}/insider/${encodeURIComponent(referralCode)}`;
+  }
+
   private toInsiderResponse(
     lead: {
       id: string;
@@ -260,6 +275,7 @@ export class PrelaunchService {
       verifiedAt: Date | null;
     },
     duplicate: boolean,
+    foundingPosition: number,
   ) {
     return {
       id: lead.id,
@@ -269,23 +285,46 @@ export class PrelaunchService {
       phoneNumber: lead.phoneNumber,
       userType: lead.userType,
       referralCode: lead.referralCode,
-      inviteLink: `${this.getWebOrigin()}/insider/${encodeURIComponent(lead.referralCode)}`,
+      inviteLink: this.buildInviteLink(lead.referralCode),
       referredBy: lead.referredBy,
       insiderStatus: lead.insiderStatus,
       instagramFollowed: lead.instagramFollowed,
       tiktokFollowed: lead.tiktokFollowed,
       referralCount: lead.referralCount,
+      foundingPosition,
       createdAt: lead.createdAt.toISOString(),
       verifiedAt: lead.verifiedAt?.toISOString() ?? null,
       duplicate,
     };
   }
 
+  // Short in-process TTL cache: /prelaunch/stats is public and polled by
+  // every landing-page visit plus every successful signup event, so without
+  // this a launch traffic spike turns straight into a COUNT(*) per request.
+  // A few seconds of staleness is an explicit tradeoff the product accepts
+  // (see Phase 6 of the launch report) — it never serves a cached error as
+  // a real count, since a throw here skips the cache write below entirely.
+  private statsCache: {
+    value: { insiderCount: number; total: number };
+    expiresAtMs: number;
+  } | null = null;
+  private static readonly STATS_CACHE_TTL_MS = 10_000;
+
   async getStats(): Promise<{ insiderCount: number; total: number }> {
+    const now = Date.now();
+    if (this.statsCache && this.statsCache.expiresAtMs > now) {
+      return this.statsCache.value;
+    }
+
     const insiderCount = await this.prisma.prelaunchLead.count({
       where: { source: 'INSIDER_PROGRAMME' },
     });
-    return { insiderCount, total: 100 };
+    const value = { insiderCount, total: 100 };
+    this.statsCache = {
+      value,
+      expiresAtMs: now + PrelaunchService.STATS_CACHE_TTL_MS,
+    };
+    return value;
   }
 
   private getWebOrigin(): string {

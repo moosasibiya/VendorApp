@@ -60,17 +60,30 @@ export class RateLimitService {
     return this.consumeMemory(key, limit, windowSeconds);
   }
 
+  // INCR, the conditional first-hit EXPIRE, and the TTL read all happen inside one
+  // Lua script instead of three separate REST round trips. Redis runs the whole
+  // script as a single atomic operation, so a network failure or crash between
+  // steps can no longer leave a key incremented with no TTL — previously that left
+  // the bucket rate-limited forever, since nothing would ever expire it again.
+  private static readonly INCR_WITH_EXPIRY_SCRIPT = `
+    local current = redis.call("INCR", KEYS[1])
+    if current == 1 then
+      redis.call("EXPIRE", KEYS[1], ARGV[1])
+    end
+    local ttl = redis.call("TTL", KEYS[1])
+    return {current, ttl}
+  `;
+
   private async consumeRedis(
     key: string,
     limit: number,
     windowSeconds: number,
   ): Promise<RateLimitDecision> {
     const redisKey = `${this.redisKeyPrefix}:ratelimit:${key}`;
-    const currentCount = await this.redis!.incr(redisKey);
-    if (currentCount === 1) {
-      await this.redis!.expire(redisKey, windowSeconds);
-    }
-    const ttlSeconds = await this.redis!.ttl(redisKey);
+    const [currentCount, ttlSeconds] = await this.redis!.eval<
+      [number],
+      [number, number]
+    >(RateLimitService.INCR_WITH_EXPIRY_SCRIPT, [redisKey], [windowSeconds]);
     const resetAtMs =
       ttlSeconds > 0
         ? Date.now() + ttlSeconds * 1000

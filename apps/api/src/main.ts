@@ -3,15 +3,15 @@ import { validateEnv } from './config/env.validation';
 import { randomUUID, timingSafeEqual } from 'crypto';
 import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { Express, NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter';
-import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
-import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { getCsrfCookieName } from './security/csrf.controller';
 
 loadEnvironment();
 validateEnv();
 
-export async function configureApp(app: INestApplication): Promise<void> {
+export function configureApp(app: INestApplication): void {
   const logger = new Logger('HTTP');
   const allowedOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:3000')
     .split(',')
@@ -19,7 +19,10 @@ export async function configureApp(app: INestApplication): Promise<void> {
     .filter((value) => value.length > 0);
 
   app.enableCors({
-    origin: (origin, callback) => {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
         return;
@@ -36,7 +39,7 @@ export async function configureApp(app: INestApplication): Promise<void> {
     ],
   });
 
-  const httpAdapter = app.getHttpAdapter().getInstance();
+  const httpAdapter = app.getHttpAdapter().getInstance() as Express;
   if (typeof httpAdapter.disable === 'function') {
     httpAdapter.disable('x-powered-by');
   }
@@ -47,7 +50,7 @@ export async function configureApp(app: INestApplication): Promise<void> {
     httpAdapter.set('trust proxy', 1);
   }
 
-  app.use((request, response, next) => {
+  app.use((request: Request, response: Response, next: NextFunction) => {
     const requestId =
       normalizeHeaderString(request.headers['x-request-id']) || randomUUID();
     request.headers['x-request-id'] = requestId;
@@ -71,7 +74,7 @@ export async function configureApp(app: INestApplication): Promise<void> {
     next();
   });
 
-  app.use((_request, response, next) => {
+  app.use((_request: Request, response: Response, next: NextFunction) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -80,6 +83,12 @@ export async function configureApp(app: INestApplication): Promise<void> {
       'Permissions-Policy',
       'camera=(), microphone=(), geolocation=()',
     );
+    // Every route in this API returns either a JSON body or (AppController's root
+    // route only) a bare string, which Express content-types as text/html with
+    // nothing in the body that loads or executes — so a blanket 'none' policy is
+    // safe repo-wide. Verified: grepped every controller (5 routes total), none
+    // render a templated HTML view, serve a docs UI, or issue a redirect.
+    response.setHeader('Content-Security-Policy', "default-src 'none'");
     if (process.env.NODE_ENV === 'production') {
       response.setHeader(
         'Strict-Transport-Security',
@@ -89,22 +98,14 @@ export async function configureApp(app: INestApplication): Promise<void> {
     next();
   });
 
-  const authCookieName =
-    process.env.AUTH_COOKIE_NAME?.trim() || 'vendrman_auth';
-  const csrfCookieName =
-    process.env.CSRF_COOKIE_NAME?.trim() || 'vendrman_csrf';
-  app.use((request, response, next) => {
+  const csrfCookieName = getCsrfCookieName();
+  app.use((request: Request, response: Response, next: NextFunction) => {
     if (isSafeHttpMethod(request.method)) {
       next();
       return;
     }
 
     const cookies = parseCookies(request.headers.cookie);
-    if (!cookies[authCookieName]) {
-      next();
-      return;
-    }
-
     const csrfCookieToken = cookies[csrfCookieName];
     const csrfHeaderRaw = request.headers['x-csrf-token'];
     const csrfHeaderToken = Array.isArray(csrfHeaderRaw)
@@ -135,12 +136,11 @@ export async function configureApp(app: INestApplication): Promise<void> {
   );
 
   app.useGlobalFilters(new GlobalExceptionFilter());
-  app.useGlobalInterceptors(new LoggingInterceptor(), new ResponseInterceptor());
 }
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  await configureApp(app);
+  configureApp(app);
 
   // Enables graceful shutdown so Prisma.$disconnect() fires on SIGTERM/SIGINT
   app.enableShutdownHooks();
