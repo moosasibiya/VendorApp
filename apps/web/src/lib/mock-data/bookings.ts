@@ -1,0 +1,103 @@
+import type { Booking } from "./types";
+
+export const BOOKINGS: Booking[] = [
+  {
+    id: "bk-1042",
+    serviceTitle: "Brand Launch Film",
+    serviceSlug: "brand-launch-film",
+    counterpartName: "Thabo Khumalo",
+    counterpartUsername: "thabo.films",
+    date: "2026-09-04",
+    price: 12000,
+    currency: "ZAR",
+    status: "active",
+    createdAt: "2026-08-12",
+    notes: "Recce booked for the 28th. Shot list sign-off still pending from the client side.",
+  },
+  {
+    id: "bk-1039",
+    serviceTitle: "Monthly Social Media Management",
+    serviceSlug: "monthly-social-management",
+    counterpartName: "Naledi Pretorius",
+    counterpartUsername: "naledi.social",
+    date: "2026-08-01",
+    price: 6200,
+    currency: "ZAR",
+    status: "active",
+    createdAt: "2026-07-22",
+    notes: "Month two of the retainer. Content calendar for September due by the 25th.",
+  },
+  {
+    id: "bk-1051",
+    serviceTitle: "Product Packaging Design",
+    serviceSlug: "product-packaging-design",
+    counterpartName: "Amahle Dlamini",
+    counterpartUsername: "amahle.designs",
+    date: "2026-09-18",
+    price: 5200,
+    currency: "ZAR",
+    status: "pending",
+    createdAt: "2026-08-19",
+    notes: "Awaiting confirmation of print specs before the booking is locked in.",
+  },
+  {
+    id: "bk-1048",
+    serviceTitle: "Portfolio Website Build",
+    serviceSlug: "portfolio-website-build",
+    counterpartName: "Sipho Nkosi",
+    counterpartUsername: "sipho.codes",
+    date: "2026-09-10",
+    price: 8900,
+    currency: "ZAR",
+    status: "pending",
+    createdAt: "2026-08-20",
+    notes: "Waiting on content and copy from your side before the build can be scheduled.",
+  },
+  {
+    id: "bk-0987",
+    serviceTitle: "Editorial Portrait Session",
+    serviceSlug: "editorial-portrait-session",
+    counterpartName: "Lindiwe Mokoena",
+    counterpartUsername: "lindiwe.m",
+    date: "2026-07-14",
+    price: 3200,
+    currency: "ZAR",
+    status: "completed",
+    createdAt: "2026-06-30",
+    notes: "Gallery delivered and downloaded. Prints ordered separately.",
+  },
+  {
+    id: "bk-0954",
+    serviceTitle: "Wedding Highlight Reel",
+    serviceSlug: "wedding-highlight-reel",
+    counterpartName: "Thabo Khumalo",
+    counterpartUsername: "thabo.films",
+    date: "2026-05-30",
+    price: 9800,
+    currency: "ZAR",
+    status: "completed",
+    createdAt: "2026-04-02",
+    notes: "Final film delivered with backup drive shipped to the client.",
+  },
+  {
+    id: "bk-0910",
+    serviceTitle: "Corporate Event Photography",
+    serviceSlug: "corporate-event-photography",
+    counterpartName: "Zanele Buthelezi",
+    counterpartUsername: "zanele.shoots",
+    date: "2026-03-11",
+    price: 4500,
+    currency: "ZAR",
+    status: "cancelled",
+    createdAt: "2026-02-20",
+    notes: "Event was postponed by the client and the booking was cancelled ahead of the date.",
+  },
+];
+
+export function getBookingById(id: string): Booking | undefined {
+  return BOOKINGS.find((booking) => booking.id === id);
+}
+
+export function getBookingsByStatus(status: Booking["status"]): Booking[] {
+  return BOOKINGS.filter((booking) => booking.status === status);
+}

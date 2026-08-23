@@ -1,0 +1,161 @@
+.layout {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 800px) {
+  .layout {
+    grid-template-columns: 220px 1fr;
+    align-items: start;
+  }
+}
+
+.nav {
+  display: grid;
+  gap: 4px;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--a-radius-md);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--a-muted-strong);
+}
+
+.navLink:hover {
+  background: rgba(207, 233, 255, 0.05);
+  color: var(--a-text);
+}
+
+.navLinkActive {
+  background: var(--a-brand-surface);
+  color: var(--a-text);
+}
+
+.sectionCard {
+  border: 1px solid var(--a-border);
+  border-radius: var(--a-radius-lg);
+  background: var(--a-panel-solid);
+  padding: 22px;
+  max-width: 560px;
+}
+
+.sectionTitle {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.sectionDescription {
+  font-size: 13px;
+  color: var(--a-muted);
+  margin-bottom: 20px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--a-border);
+}
+
+.row:first-of-type {
+  border-top: none;
+}
+
+.rowLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--a-text);
+}
+
+.rowHint {
+  font-size: 12px;
+  color: var(--a-muted);
+  margin-top: 2px;
+}
+
+.rowValue {
+  font-size: 13px;
+  color: var(--a-muted-strong);
+  flex-shrink: 0;
+}
+
+.toggle {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: var(--a-radius-pill);
+  background: var(--a-chip-strong);
+  border: 1px solid var(--a-border-strong);
+  flex-shrink: 0;
+}
+
+.toggleOn {
+  background: var(--a-brand);
+  border-color: transparent;
+}
+
+.toggleKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+}
+
+.toggleOn .toggleKnob {
+  transform: translateX(18px);
+}
+
+/* Overview cards (landing on /settings directly) */
+.overviewGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.overviewCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--a-radius-lg);
+  border: 1px solid var(--a-border);
+  background: var(--a-panel-solid);
+}
+
+.overviewCard:hover {
+  border-color: var(--a-border-strong);
+}
+
+.overviewCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--a-radius-md);
+  background: var(--a-brand-surface);
+  color: var(--a-text);
+  flex-shrink: 0;
+}
+
+.overviewCardLabel {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--a-text);
+}
+
+.overviewCardDescription {
+  font-size: 12px;
+  color: var(--a-muted);
+}

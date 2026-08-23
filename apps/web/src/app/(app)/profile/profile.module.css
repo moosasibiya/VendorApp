@@ -1,0 +1,82 @@
+.headerCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px;
+  border-radius: var(--a-radius-lg);
+  border: 1px solid var(--a-border);
+  background: var(--a-panel-solid);
+  margin-bottom: 24px;
+}
+
+.headerInfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.name {
+  font-size: 19px;
+  margin-bottom: 2px;
+}
+
+.email {
+  font-size: 13px;
+  color: var(--a-muted);
+  margin-bottom: 8px;
+}
+
+.accountTypeBadge {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--a-radius-pill);
+  background: var(--a-brand-surface);
+  border: 1px solid var(--a-brand-border);
+  color: var(--a-text);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.linkGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.linkCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--a-radius-lg);
+  border: 1px solid var(--a-border);
+  background: var(--a-panel-solid);
+}
+
+.linkCard:hover {
+  border-color: var(--a-border-strong);
+}
+
+.linkCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--a-radius-md);
+  background: var(--a-brand-surface);
+  color: var(--a-text);
+  flex-shrink: 0;
+}
+
+.linkCardLabel {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--a-text);
+}
+
+.linkCardMeta {
+  font-size: 12px;
+  color: var(--a-muted);
+}

@@ -1,0 +1,141 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--a-radius-lg);
+  border: 1px solid var(--a-border);
+  background: var(--a-panel-solid);
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  border-color: var(--a-border-strong);
+  box-shadow: var(--a-shadow-card);
+}
+
+.cardMedia {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+}
+
+.cardSaveButton {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  background: rgba(4, 6, 24, 0.55);
+  backdrop-filter: blur(6px);
+}
+
+.cardFeaturedBadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: var(--a-radius-pill);
+  background: var(--a-brand);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 16px;
+  flex: 1;
+}
+
+.cardCategory {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--a-accent);
+}
+
+.cardTitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--a-text);
+  margin: 0;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cardCreator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--a-muted);
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.cardPrice {
+  font-size: 13px;
+  color: var(--a-text);
+}
+
+.cardPrice strong {
+  font-size: 14.5px;
+}
+
+/* ── Creator card ── */
+.creatorCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 22px 16px;
+  border-radius: var(--a-radius-lg);
+  border: 1px solid var(--a-border);
+  background: var(--a-panel-solid);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.creatorCard:hover {
+  border-color: var(--a-border-strong);
+  box-shadow: var(--a-shadow-card);
+}
+
+.creatorCardCover {
+  position: relative;
+  width: 100%;
+}
+
+.creatorCardName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--a-text);
+}
+
+.creatorCardMeta {
+  font-size: 12.5px;
+  color: var(--a-muted);
+}
+
+.verifiedDot {
+  color: #57d2f7;
+  flex-shrink: 0;
+}
