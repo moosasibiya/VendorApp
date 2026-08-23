@@ -14,3 +14,8 @@ coverage
 *.log
 
 .vercel
+
+# Runtime/local data dumps must never be committed (see docs/CODEBASE_AUDIT.md
+# "Remediation status" — apps/api/data/users.json previously leaked real
+# password hashes/salts from the removed auth system).
+apps/api/data/
