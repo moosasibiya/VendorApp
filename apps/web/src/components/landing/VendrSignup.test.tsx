@@ -21,7 +21,6 @@ vi.mock("@/lib/api", async () => {
 let signupEnabled = true;
 vi.mock("@/lib/feature-flags", () => ({
   isSignupEnabled: () => signupEnabled,
-  isMarketingConsentFieldEnabled: () => false,
 }));
 
 function mockSignupResult(overrides: Partial<InsiderSignupResult> = {}): InsiderSignupResult {
@@ -201,6 +200,7 @@ describe("VendrSignup", () => {
       email: "jo@example.com",
       phoneNumber: "+27820000000",
       userType: "CLIENT",
+      marketingConsent: false,
     });
 
     // No PII or programme state in the URL — the confirmed page is static.
@@ -315,6 +315,36 @@ describe("VendrSignup", () => {
     await user.type(screen.getByLabelText(/first name/i), "Jo");
 
     expect(firstNameLabel?.querySelector(".v-field-check")).toBeInTheDocument();
+  });
+
+  it("renders the marketing-consent checkbox unchecked by default, genuinely optional", async () => {
+    render(<VendrSignup />);
+
+    const checkbox = screen.getByLabelText(/send me occasional vendr updates/i);
+    expect(checkbox).not.toBeChecked();
+  });
+
+  it("sends marketingConsent=true only when the checkbox is explicitly checked", async () => {
+    const user = userEvent.setup();
+    createInsiderSignupMock.mockResolvedValue(mockSignupResult());
+    render(<VendrSignup />);
+
+    await fillValidForm(user);
+    await user.click(screen.getByLabelText(/send me occasional vendr updates/i));
+    await user.click(screen.getByRole("button", { name: /join early access/i }));
+
+    await waitFor(() => expect(createInsiderSignupMock).toHaveBeenCalledTimes(1));
+    expect(createInsiderSignupMock).toHaveBeenCalledWith(
+      expect.objectContaining({ marketingConsent: true }),
+    );
+  });
+
+  it("shows operational-contact-only purpose text near the phone field, not a marketing claim", () => {
+    render(<VendrSignup />);
+
+    expect(
+      screen.getByText(/used for booking and verification contact only/i),
+    ).toBeInTheDocument();
   });
 
   it("replaces the form with a paused notice when the signup launch gate is disabled — no fields, no fake success", () => {

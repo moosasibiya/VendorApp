@@ -156,12 +156,10 @@ export type InsiderSignupInput = {
   phoneNumber: string;
   userType: InsiderUserType;
   referredBy?: string;
-  // Only ever set when NEXT_PUBLIC_MARKETING_CONSENT_FIELD_ENABLED is "true"
-  // (see lib/feature-flags.ts). The active DTO does not whitelist this field
-  // yet, so sending it today would be silently dropped by the API — never
-  // include this key unless the backend has confirmed it accepts it, or the
-  // UI would be recording a consent choice that's never actually persisted.
-  marketingConsent?: boolean;
+  // Explicit, separate opt-in — distinct from joining the waitlist itself.
+  // Always sent (true or false), never omitted, so "no consent" is recorded
+  // as an explicit false rather than left ambiguous.
+  marketingConsent: boolean;
 };
 
 // The API returns a generic, non-identifying acknowledgement — it never
@@ -190,10 +188,14 @@ export async function createInsiderSignup(
   return { success: true, message: response.message ?? response.data?.message };
 }
 
-export async function fetchInsiderStats(): Promise<{ insiderCount: number; total: number }> {
-  const response = await getJson<{ data: { insiderCount: number; total: number } }>(
-    "/prelaunch/stats",
-  );
+export async function fetchInsiderStats(): Promise<{
+  insiderCount: number;
+  total: number;
+  foundingCount: number;
+}> {
+  const response = await getJson<{
+    data: { insiderCount: number; total: number; foundingCount: number };
+  }>("/prelaunch/stats");
   return response.data;
 }
 

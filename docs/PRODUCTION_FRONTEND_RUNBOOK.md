@@ -24,7 +24,6 @@ prefix ships to every visitor's browser in plain text.
 | `NEXT_PUBLIC_WEB_URL` | Recommended | Used for `metadataBase`, OpenGraph URLs, and `robots.ts`/`sitemap.ts`. Falls back to `https://vendr.studio` if unset. |
 | `NEXT_PUBLIC_LAUNCH_DATE` | Optional | ISO 8601 launch date/time. Leave unset until a real date is confirmed — every consumer (ticker, footer, countdown) renders an explicit "coming soon" state instead of a stale or fabricated date when this is empty. Do not set a placeholder date "to make the countdown look nice." |
 | `NEXT_PUBLIC_SIGNUP_ENABLED` | Optional, defaults to enabled | The launch gate added in this hardening pass (`src/lib/feature-flags.ts`). Set to the literal string `"false"` to take the signup form offline — see §4. |
-| `NEXT_PUBLIC_MARKETING_CONSENT_FIELD_ENABLED` | Optional, defaults to disabled | Renders an optional marketing-consent checkbox on signup. **Do not enable until the backend DTO on `POST /api/prelaunch/insiders` accepts a `marketingConsent` field** — enabling this before that silently discards the user's choice server-side. See §5. |
 
 No other frontend env var is required for `next build`/`next start` to run.
 `DEV_PREVIEW_MODE` is passed through by `next.config.ts` but has no active
@@ -78,15 +77,17 @@ something this branch should make unilaterally. Recommended sequencing:
 2. Once `isPrivacyContentApproved()` would return `true`, re-enable (or
    confirm it was never disabled).
 
-## 5. Marketing-consent field (prepared, not active)
+## 5. Marketing-consent field (live)
 
-`isMarketingConsentFieldEnabled()` defaults to `false`. When `true`, VendrSignup
-renders an optional checkbox and includes `marketingConsent` in the payload to
-`createInsiderSignup`. **The active backend DTO does not whitelist this field**
-(global validation uses `whitelist: true` / `forbidNonWhitelisted`), so turning
-this on today would mean the checkbox's value is silently dropped server-side —
-recording a consent choice that's never actually persisted. Coordinate with
-the backend branch before enabling.
+`VendrSignup` always renders an optional, unchecked-by-default marketing
+consent checkbox and always sends `marketingConsent` (`true` or `false`) in
+the payload to `createInsiderSignup`. The backend DTO
+(`apps/api/src/prelaunch/dto/create-insider.dto.ts`) whitelists the field and
+`PrelaunchLead.marketingConsent`/`marketingConsentAt` (additive migration
+`20260823120000_add_marketing_consent`) persist it — explicit and separate
+from Insider Programme/waitlist membership. Submitting the form without
+checking it succeeds identically to today; joining the waitlist never implies
+marketing consent, and a provided phone number never implies it either.
 
 ## 6. Backend contract this frontend now assumes
 

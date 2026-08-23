@@ -12,7 +12,7 @@ const FOUNDING_TOTAL = 100;
 type StatsState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; insiderCount: number };
+  | { status: "ready"; foundingCount: number };
 
 export function VendrFounding() {
   const countRef = useRef<HTMLSpanElement>(null);
@@ -34,8 +34,8 @@ export function VendrFounding() {
     const load = () => {
       setStats({ status: "loading" });
       fetchInsiderStats()
-        .then(({ insiderCount }) => {
-          if (!cancelled) setStats({ status: "ready", insiderCount });
+        .then(({ foundingCount }) => {
+          if (!cancelled) setStats({ status: "ready", foundingCount });
         })
         .catch(() => {
           if (!cancelled) setStats({ status: "error" });
@@ -50,12 +50,15 @@ export function VendrFounding() {
     };
   }, []);
 
-  // Founding status only ever covers the first 100 signups — clamp here so
-  // the "X / 100" readout and the runway bar never show a number larger
-  // than the visual it's paired with. This is the real count, just capped
-  // to what "founding" means; it is not a fabricated figure.
+  // foundingCount is a distinct backend query (Insider Programme signups on
+  // the creative/ARTIST track only) — not the same number as the public
+  // total-waitlist count, and not derived from it. Founding status only
+  // ever covers the first 100 of those, so clamp here as well: the "X / 100"
+  // readout and the runway bar never show a number larger than the visual
+  // it's paired with. This is the real count, just capped to what "founding"
+  // means; it is not a fabricated figure.
   const claimed =
-    stats.status === "ready" ? Math.min(FOUNDING_TOTAL, Math.max(0, stats.insiderCount)) : null;
+    stats.status === "ready" ? Math.min(FOUNDING_TOTAL, Math.max(0, stats.foundingCount)) : null;
 
   useEffect(() => {
     if (claimed === null || !runwayInView) return;

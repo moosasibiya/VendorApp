@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createInsiderSignup, describeSignupError } from "@/lib/api";
-import { isMarketingConsentFieldEnabled, isSignupEnabled } from "@/lib/feature-flags";
+import { isSignupEnabled } from "@/lib/feature-flags";
 import { clearReferralCode, readReferralCode } from "@/lib/referral-storage";
 import { useScrollReveal } from "./useScrollReveal";
 import { useMagnetic } from "./useMagnetic";
@@ -75,7 +75,6 @@ function SignupPausedNotice() {
 export function VendrSignup() {
   const router = useRouter();
   const signupEnabled = isSignupEnabled();
-  const marketingConsentEnabled = isMarketingConsentFieldEnabled();
 
   const [status, setStatus] = useState<FormState>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -200,7 +199,7 @@ export function VendrSignup() {
         phoneNumber: form.phoneNumber.trim(),
         userType: apiUserType,
         ...(referralCode ? { referredBy: referralCode } : {}),
-        ...(marketingConsentEnabled ? { marketingConsent: form.marketingConsent } : {}),
+        marketingConsent: form.marketingConsent,
       });
       setStatus("success");
       window.dispatchEvent(new CustomEvent("vendr:insider-signup"));
@@ -315,6 +314,11 @@ export function VendrSignup() {
                     {phoneError && (
                       <p role="alert" style={{ marginTop: 6, fontFamily: "Manrope, sans-serif", fontSize: 12, color: "#ff6b6b" }}>{phoneError}</p>
                     )}
+                    {/* Operational contact only — never implies marketing
+                        consent. The checkbox below is the only thing that does. */}
+                    <p style={{ marginTop: 6, fontFamily: "Manrope, sans-serif", fontSize: 11.5, color: "var(--v-muted-dim)" }}>
+                      Used for booking and verification contact only — not for marketing.
+                    </p>
                   </div>
                 )}
 
@@ -360,22 +364,21 @@ export function VendrSignup() {
                   )}
                 </div>
 
-                {/* Behind a feature flag until the backend DTO whitelists
-                    `marketingConsent` — see lib/feature-flags.ts. */}
-                {marketingConsentEnabled && (
-                  <div className="v-field-check" style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 4 }}>
-                    <input
-                      id="vd-marketing"
-                      type="checkbox"
-                      checked={form.marketingConsent}
-                      onChange={(e) => setForm(prev => ({ ...prev, marketingConsent: e.target.checked }))}
-                      style={{ marginTop: 3 }}
-                    />
-                    <label htmlFor="vd-marketing" style={{ fontSize: 12.5, lineHeight: 1.5, color: "var(--v-muted)" }}>
-                      Also send me occasional product news and launch updates (optional — separate from your Insider Programme access).
-                    </label>
-                  </div>
-                )}
+                {/* Genuinely optional, unchecked by default. Submitting the
+                    form without checking this succeeds identically — joining
+                    the Insider Programme never depends on it. */}
+                <div className="v-field-check" style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 4 }}>
+                  <input
+                    id="vd-marketing"
+                    type="checkbox"
+                    checked={form.marketingConsent}
+                    onChange={(e) => setForm(prev => ({ ...prev, marketingConsent: e.target.checked }))}
+                    style={{ marginTop: 3 }}
+                  />
+                  <label htmlFor="vd-marketing" style={{ fontSize: 12.5, lineHeight: 1.5, color: "var(--v-muted)" }}>
+                    Send me occasional Vendr updates (optional — separate from your Insider Programme access).
+                  </label>
+                </div>
 
                 <div style={{ display: "flex", justifyContent: "center", marginTop: 18 }}>
                   <button

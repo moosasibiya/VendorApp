@@ -93,7 +93,7 @@ describe("VendrFounding", () => {
   });
 
   it("renders 0 claimed positions honestly", async () => {
-    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 0, total: 100 });
+    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 0, total: 100, foundingCount: 0 });
     const { container } = render(<VendrFounding />);
 
     await waitFor(() => expect(screen.getByText("0")).toBeInTheDocument());
@@ -107,7 +107,7 @@ describe("VendrFounding", () => {
   });
 
   it("renders a partial claimed count", async () => {
-    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 42, total: 100 });
+    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 42, total: 100, foundingCount: 42 });
     const { container } = render(<VendrFounding />);
 
     await waitFor(() => expect(screen.getByText("42")).toBeInTheDocument());
@@ -117,7 +117,7 @@ describe("VendrFounding", () => {
   });
 
   it("renders exactly 100 claimed positions at the cap", async () => {
-    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 100, total: 100 });
+    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 100, total: 100, foundingCount: 100 });
     const { container } = render(<VendrFounding />);
 
     await waitFor(() => expect(screen.getByText("100")).toBeInTheDocument());
@@ -126,7 +126,7 @@ describe("VendrFounding", () => {
   });
 
   it("clamps a real count above 100 to all 100 positions claimed, and never shows a number bigger than the visual", async () => {
-    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 137, total: 100 });
+    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 200, total: 100, foundingCount: 137 });
     const { container } = render(<VendrFounding />);
 
     await waitFor(() => expect(screen.getByText("100")).toBeInTheDocument());
@@ -136,14 +136,26 @@ describe("VendrFounding", () => {
   });
 
   it("re-fetches and updates the count when a signup succeeds elsewhere on the page", async () => {
-    fetchInsiderStatsMock.mockResolvedValueOnce({ insiderCount: 10, total: 100 });
+    fetchInsiderStatsMock.mockResolvedValueOnce({ insiderCount: 10, total: 100, foundingCount: 10 });
     const { container } = render(<VendrFounding />);
     await waitFor(() => expect(screen.getByText("10")).toBeInTheDocument());
 
-    fetchInsiderStatsMock.mockResolvedValueOnce({ insiderCount: 11, total: 100 });
+    fetchInsiderStatsMock.mockResolvedValueOnce({ insiderCount: 11, total: 100, foundingCount: 11 });
     window.dispatchEvent(new CustomEvent("vendr:insider-signup"));
 
     await waitFor(() => expect(screen.getByText("11")).toBeInTheDocument());
     expect(progressbar(container)).toHaveAttribute("aria-valuenow", "11");
+  });
+
+  it("uses foundingCount, not the total waitlist insiderCount, for the founding display", async () => {
+    // A large client-heavy waitlist (insiderCount) must not inflate the
+    // founding (creative-only) readout — they are independent numbers.
+    fetchInsiderStatsMock.mockResolvedValue({ insiderCount: 999, total: 100, foundingCount: 5 });
+    const { container } = render(<VendrFounding />);
+
+    await waitFor(() => expect(screen.getByText("5")).toBeInTheDocument());
+    expect(screen.queryByText("999")).not.toBeInTheDocument();
+    expect(screen.getByText(/5 of 100 founding positions claimed/i)).toBeInTheDocument();
+    expect(progressbar(container)).toHaveAttribute("aria-valuenow", "5");
   });
 });

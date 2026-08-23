@@ -36,6 +36,7 @@ describe("lib/api CSRF handling", () => {
       email: "jo@example.com",
       phoneNumber: "+27820000000",
       userType: "CLIENT",
+      marketingConsent: false,
     });
 
     expect(result).toEqual({ success: true, message: "ok" });
@@ -62,6 +63,7 @@ describe("lib/api CSRF handling", () => {
       email: "jo@example.com",
       phoneNumber: "+27820000000",
       userType: "CLIENT",
+      marketingConsent: false,
     });
 
     expect(result).toEqual({ success: true, message: "ok" });
@@ -89,6 +91,7 @@ describe("lib/api CSRF handling", () => {
         email: "jo@example.com",
         phoneNumber: "+27820000000",
         userType: "CLIENT",
+        marketingConsent: false,
       }),
     ).rejects.toBeInstanceOf(ApiError);
 
@@ -110,6 +113,7 @@ describe("lib/api CSRF handling", () => {
         email: "jo@example.com",
         phoneNumber: "+27820000000",
         userType: "CLIENT",
+        marketingConsent: false,
       });
     } catch (err) {
       caught = err;
