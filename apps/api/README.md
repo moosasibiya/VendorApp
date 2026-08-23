@@ -1,126 +1,32 @@
 # Vendr Studios API
 
-NestJS API for Vendr Studios, backed by PostgreSQL via Prisma.
+NestJS API backing the Vendr prelaunch site, backed by PostgreSQL via Prisma. This is a waitlist/Insider Programme API today — there is no authentication system, no Google OAuth, and no marketplace functionality in the running app. See `docs/ARCHIVE.md` at the repo root for what was built and later archived, `docs/CODEBASE_AUDIT.md` for a full inventory of what exists now, and `docs/VENDR_PRODUCT_SPEC.md` for what the product is building toward.
 
 ## Prerequisites
 
 - Node.js 20+
-- pnpm 9+
-- Docker Desktop (or another local Docker engine) running
+- pnpm (see the `packageManager` field in the repo root `package.json` for the exact pinned version)
+- Docker Desktop (or another local Docker engine) running, for local Postgres/Redis
 
-## First Run
+## First run
 
-1. Install dependencies from the repository root:
+From the repository root:
 
-   ```bash
-   pnpm install
-   ```
+```bash
+pnpm install
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+docker compose up -d --wait postgres redis
+pnpm --filter @vendorapp/api run prisma:generate
+pnpm --filter @vendorapp/api run db:migrate
+pnpm dev
+```
 
-2. Copy the Docker Compose env file at the repository root:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   PowerShell:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-3. Copy the API env file:
-
-   ```bash
-   cp apps/api/.env.example apps/api/.env
-   ```
-
-   PowerShell:
-
-   ```powershell
-   Copy-Item apps/api/.env.example apps/api/.env
-   ```
-
-4. Copy the web env file:
-
-   ```bash
-   cp apps/web/.env.example apps/web/.env.local
-   ```
-
-   PowerShell:
-
-   ```powershell
-   Copy-Item apps/web/.env.example apps/web/.env.local
-   ```
-
-5. Start local infrastructure:
-
-   ```bash
-   docker compose up -d --wait postgres redis
-   ```
-
-   PowerShell:
-
-   ```powershell
-   docker compose up -d --wait postgres redis
-   docker compose ps
-   ```
-
-   The `postgres` service exposes PostgreSQL at `localhost:5432` with:
-
-   ```text
-   postgresql://postgres:postgres@localhost:5432/vendorapp?schema=public
-   ```
-
-6. Generate Prisma Client:
-
-   ```bash
-   pnpm --filter @vendorapp/api run prisma:generate
-   ```
-
-   PowerShell:
-
-   ```powershell
-   pnpm --filter @vendorapp/api run prisma:generate
-   ```
-
-7. Apply database migrations:
-
-   ```bash
-   pnpm --filter @vendorapp/api run db:migrate
-   ```
-
-8. Seed the database:
-
-   ```bash
-   pnpm --filter @vendorapp/api run db:seed:core
-   ```
-
-9. Start the apps from the repository root:
-
-   ```bash
-   pnpm dev
-   ```
-
-   Convenience aliases:
-
-   ```bash
-   make dev
-   # or
-   pnpm run dev:local
-   ```
-
-## Local URLs
-
-- API: `http://localhost:4000/api`
-- Web: `http://localhost:3000`
-- Health: `http://localhost:4000/api/health`
-
-## Windows PowerShell Quick Start
-
-From a clean terminal:
+PowerShell equivalent:
 
 ```powershell
-cd C:\Users\moosa\Desktop\Dev\VendorApp
+cd C:\path\to\VendorApp
 pnpm install
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 if (!(Test-Path apps/api/.env)) { Copy-Item apps/api/.env.example apps/api/.env }
@@ -128,91 +34,77 @@ if (!(Test-Path apps/web/.env.local)) { Copy-Item apps/web/.env.example apps/web
 docker compose up -d --wait postgres redis
 pnpm --filter @vendorapp/api run prisma:generate
 pnpm --filter @vendorapp/api run db:migrate
-pnpm --filter @vendorapp/api run db:seed:core
 pnpm dev
 ```
 
-In another PowerShell window, verify:
+There is no seed script — `prelaunch_leads` starts empty and is populated by real signups through the API.
 
-```powershell
-docker compose ps
-pnpm --filter @vendorapp/api run migrate:status
-Invoke-RestMethod http://localhost:4000/api/health
-Invoke-WebRequest http://localhost:3000
-```
+## Local URLs
 
-## Environment Variables
+- API: `http://localhost:4000/api`
+- Web: `http://localhost:3000`
+- Health (readiness, includes a DB check): `http://localhost:4000/api/health`
+- Health (liveness only): `http://localhost:4000/api/health/live`
 
-The canonical API env reference lives in `apps/api/.env.example`.
+## Environment variables
 
-Important local values:
+The canonical reference is `apps/api/.env.example` — every variable there has an inline comment explaining its purpose and whether it's required in production. Summary:
 
-- `DATABASE_URL`: Prisma runtime connection string
-- `DIRECT_URL`: direct PostgreSQL connection string for migrations
-- `JWT_SECRET`: used as the auth token secret by the current backend
-- `WEB_ORIGIN`: allowed web app origin for CORS and cookie redirects
-- `API_PORT`: API port, defaults to `4000`
-- `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`: optional in local development, required for distributed rate limiting in production
+- `DATABASE_URL` / `DIRECT_URL` — Prisma's Postgres connection strings.
+- `WEB_ORIGIN` — allowed web app origin(s) for CORS and referral/invite links. **Required in production.**
+- `RESEND_API_KEY` / `EMAIL_FROM` — transactional email (Resend). **Both required in production**; without them the API throws at startup in production, and silently skips sending in development.
+- `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` — distributed rate limiting (Upstash Redis). **Both required in production**; falls back to a process-local in-memory limiter in development, which doesn't hold up under horizontal scaling.
+- `RATE_LIMIT_KEY_PREFIX` — optional namespace prefix for rate-limit keys.
+- `CSRF_COOKIE_NAME` / `CSRF_COOKIE_SAME_SITE` / `CSRF_COOKIE_SECURE` / `CSRF_COOKIE_DOMAIN` — double-submit CSRF cookie configuration. `CSRF_COOKIE_SECURE` auto-detects from `NODE_ENV` if unset.
+- `TRUST_PROXY` — set `true` behind a reverse proxy/load balancer so `req.ip` reflects the real client IP (used for rate limiting).
+- `NODE_ENV`, `PORT` — standard.
 
-The current backend also accepts compatibility aliases from `apps/api/.env.example`:
+There is no `JWT_SECRET`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, or any other auth-related env var — the auth system that once used them was removed (`docs/ARCHIVE.md`). If auth is reintroduced, add its env vars back here and to `apps/api/.env.example` at that point.
 
-- `GOOGLE_CALLBACK_URL` -> `GOOGLE_OAUTH_REDIRECT_URI`
-- `RESET_TOKEN_PEPPER` -> `AUTH_RESET_TOKEN_PEPPER`
-- `BACKUP_CODE_PEPPER` -> `AUTH_BACKUP_CODE_PEPPER`
-- `JWT_EXPIRES_IN` -> `AUTH_TOKEN_EXPIRES_IN_SECONDS`
-- `API_PORT` -> `PORT`
+## What's actually here
 
-## Google OAuth Setup
+Endpoints (all under the `/api` prefix):
 
-1. Open Google Cloud Console and create an OAuth 2.0 Web application.
-2. Add this local redirect URI:
+- `GET /api/health/live` — liveness, no dependency checks.
+- `GET /api/health` — readiness, includes a live Postgres check.
+- `GET /api/auth/csrf` — mints the double-submit CSRF cookie/token pair. No session or user concept — this is pure CSRF plumbing kept at this path for frontend compatibility.
+- `POST /api/prelaunch/insiders` — the only public write endpoint: Insider Programme / waitlist signup, with referral capture and optional marketing consent.
+- `GET /api/prelaunch/stats` — public counts: total waitlist signups and the (independent) Founding 100 count.
 
-   ```text
-   http://localhost:4000/api/auth/google/callback
-   ```
-
-3. Set the following env vars in `apps/api/.env`:
-
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `GOOGLE_CALLBACK_URL`
-
-## Database Commands
+## Database commands
 
 ```bash
 pnpm --filter @vendorapp/api run prisma:generate
-pnpm --filter @vendorapp/api run db:migrate
-pnpm --filter @vendorapp/api run db:seed:core
-pnpm --filter @vendorapp/api run db:import:users
-pnpm --filter @vendorapp/api run db:reset
+pnpm --filter @vendorapp/api run db:migrate       # prisma migrate dev, local only
+pnpm --filter @vendorapp/api run migrate:deploy    # prisma migrate deploy, for staging/production
+pnpm --filter @vendorapp/api run migrate:status
+pnpm --filter @vendorapp/api run db:reset          # prisma migrate reset --force, local only — destroys local data
 ```
 
-## Local Convenience Commands
+Migrations are additive-only going forward (see `CLAUDE.md` at the repo root). One historical migration, `20260715120000_drop_marketplace_and_auth_tables`, was destructive by design — it removed a previously-built marketplace/auth schema that predates the current waitlist-only product. Do not run `migrate:deploy` against any database that might still hold data from that schema without reading that migration file first.
+
+## Local convenience commands
 
 From the repository root:
 
 ```bash
-make dev
+make dev        # docker compose up -d --wait && pnpm dev
 make db:migrate
-make db:seed
-make db:reset
-make test
+make test       # docker compose up -d --wait, migrate, then API unit + e2e tests
 ```
 
-If `make` is unavailable, use the equivalent `pnpm` scripts:
+Or the equivalent `pnpm` scripts directly: `pnpm run dev:local`, `pnpm run db:migrate`, `pnpm test`.
+
+## Testing
 
 ```bash
-pnpm run dev:local
-pnpm run db:migrate
-pnpm run db:seed
-pnpm run db:reset
-pnpm test
+pnpm --filter @vendorapp/api run test        # unit tests, no external services needed
+pnpm --filter @vendorapp/api run test:e2e    # e2e tests — requires local Postgres (docker compose up -d --wait postgres)
 ```
 
 ## Troubleshooting
 
 - If `docker compose up -d --wait` fails, start Docker Desktop first.
 - If Prisma cannot connect to `localhost:5432`, confirm the `postgres` container is healthy with `docker compose ps`.
-- If port `5432` is already taken, set `POSTGRES_PORT=5433` in root `.env`, then set `DATABASE_URL=postgresql://postgres:postgres@localhost:5433/vendorapp?schema=public` and `DIRECT_URL=postgresql://postgres:postgres@localhost:5433/vendorapp?schema=public` in `apps/api/.env`. Restart with `docker compose up -d --wait postgres`.
-- If auth fails on startup, confirm `apps/api/.env` contains `JWT_SECRET` or `SESSION_SECRET`.
-- If Google sign-in fails, verify the callback URL matches both the Google console and `apps/api/.env`.
+- If port `5432` is already taken, set `POSTGRES_PORT=5433` in the root `.env`, then update `DATABASE_URL`/`DIRECT_URL` in `apps/api/.env` to match, and restart with `docker compose up -d --wait postgres`.
+- If the API fails to start with a "Missing required environment variables" error, confirm `apps/api/.env` exists and matches the current `apps/api/.env.example` — it will list exactly which variable is missing.

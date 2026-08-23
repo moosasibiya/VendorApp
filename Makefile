@@ -1,4 +1,4 @@
-.PHONY: dev db:migrate db:seed db:reset test
+.PHONY: dev db:migrate db:reset test
 
 dev:
 	docker compose up -d --wait
@@ -7,8 +7,9 @@ dev:
 db:migrate:
 	pnpm --filter @vendorapp/api run db:migrate
 
-db:seed:
-	pnpm --filter @vendorapp/api run db:seed:core
+# No seed target: the only table (prelaunch_leads) starts empty and is
+# populated by real signups. Add one back here if a future feature needs
+# fixture data.
 
 db:reset:
 	pnpm --filter @vendorapp/api run db:reset
