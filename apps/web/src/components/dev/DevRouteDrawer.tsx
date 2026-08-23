@@ -26,6 +26,26 @@ const ROUTE_GROUPS: DevRouteGroup[] = [
       { label: "Confirmed", href: "/confirmed" },
     ],
   },
+  {
+    // The app shell (explore/services/creators/saved/messages/bookings/
+    // profile/settings) is deliberately not linked from the (landing)
+    // funnel yet — see docs/ARCHIVE.md. This drawer is its only in-app
+    // entry point until it's ready to be wired into production.
+    title: "App (unlinked — dev preview)",
+    routes: [
+      { label: "Explore", href: "/explore" },
+      { label: "Category", href: "/explore/photography" },
+      { label: "Service detail", href: "/services/editorial-portrait-session" },
+      { label: "Creator profile", href: "/creators/lindiwe.m" },
+      { label: "Saved", href: "/saved" },
+      { label: "Messages", href: "/messages" },
+      { label: "Conversation", href: "/messages/conv-thabo-films" },
+      { label: "Bookings", href: "/bookings" },
+      { label: "Booking detail", href: "/bookings/bk-1042" },
+      { label: "Profile", href: "/profile" },
+      { label: "Settings", href: "/settings" },
+    ],
+  },
 ];
 
 export function DevRouteDrawer() {

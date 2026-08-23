@@ -1488,3 +1488,55 @@ input::placeholder, textarea::placeholder { color: var(--text-dim); }
     opacity: .3;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   VENDR APP SHELL — scoped design tokens for /explore, /services,
+   /creators, /saved, /messages, /bookings, /profile, /settings.
+   Same family as .vendr-landing (same base palette/fonts) but a plain,
+   non-cinematic register: no scroll-driven animation, no uppercase
+   display type — this is the "everyday product" surface, not the launch
+   funnel. Namespaced under .vendr-app so nothing here leaks back to the
+   landing page, and vice versa.
+───────────────────────────────────────────────────────────────── */
+.vendr-app {
+  --a-bg: var(--bg);
+  --a-panel: var(--panel2);
+  --a-panel-solid: #0b0e2f;
+  --a-border: var(--border);
+  --a-border-strong: var(--border-strong);
+  --a-text: var(--text);
+  --a-muted: var(--muted);
+  --a-muted-strong: var(--muted-strong);
+  --a-radius-sm: 8px;
+  --a-radius-md: 12px;
+  --a-radius-lg: 20px;
+  --a-radius-pill: 9999px;
+  --a-shadow-card: var(--shadow-card);
+  --a-brand: var(--brand-gradient);
+  --a-brand-solid: var(--brand-solid);
+  --a-brand-border: var(--brand-border);
+  --a-brand-surface: var(--brand-surface);
+  --a-accent: #57d2f7;
+  --a-good: var(--good);
+  --a-warn: var(--warn);
+  --a-bad: var(--bad);
+  --a-chip: var(--chip);
+  --a-chip-strong: var(--chip-strong);
+  --a-nav-width: 248px;
+
+  background: var(--a-bg);
+  color: var(--a-text);
+  min-height: 100svh;
+  font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
+}
+
+.vendr-app h1,
+.vendr-app h2,
+.vendr-app h3,
+.vendr-app h4 {
+  font-family: var(--font-manrope), "Manrope", sans-serif;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
