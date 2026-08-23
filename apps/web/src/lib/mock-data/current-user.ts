@@ -2,10 +2,10 @@ import type { CurrentUser } from "./types";
 
 export const CURRENT_USER: CurrentUser = {
   id: "me",
-  name: "Tintswalo Sibiya",
-  username: "tintswalo.s",
+  name: "Jane Doe",
+  username: "jane.doe",
   email: "you@vendr.studio",
-  initials: "TS",
+  initials: "JD",
   seed: "current-user",
   accountType: "client",
   location: "Johannesburg, South Africa",
