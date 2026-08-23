@@ -1,73 +1,94 @@
-// Central source of truth for the /privacy route's content and approval
-// state. Keeping this separate from the page component means:
-//   1. Legal/founder review is a diff to one file, not a hunt through JSX.
-//   2. The page can enforce "never present unapproved copy as final" in one
-//      place instead of every render path having to remember to check.
-//
-// NOTE TO LEGAL TEAM: every [PENDING APPROVED LEGAL COPY] block below is a
-// structural placeholder. Do not flip PRIVACY_CONTENT_STATUS to "APPROVED"
-// until every one of them has been replaced with reviewed, POPIA-compliant
-// text signed off by counsel and the Information Officer.
+// Content for the /privacy route. Legal substance here is owner-provided,
+// authoritative copy — see the accuracy-pass notes below for the only two
+// edits made to it (both narrow technical-fact corrections, not substance).
+// Configurable identity values (entity name, contact emails) are read from
+// lib/legal-config.ts, never hardcoded here.
 
-export type LegalContentStatus = "DRAFT" | "APPROVED";
+import { getEntityLine, getPrivacyEmail } from "@/lib/legal-config";
+import type { LegalSection } from "@/components/legal/LegalPageShell";
 
-export const PRIVACY_CONTENT_STATUS: LegalContentStatus = "DRAFT";
+// Set once, when this copy actually goes live — matches the date this
+// content was installed, not a placeholder.
+export const PRIVACY_EFFECTIVE_DATE = "23 August 2026";
 
-// Set once, at the same time the copy is approved — never guessed or
-// invented ahead of that.
-export const PRIVACY_EFFECTIVE_DATE: string | null = null;
+export function getPrivacyIntro(): string[] {
+  return [
+    'Vendr ("Vendr", "we", "us") is a South African creative-services marketplace currently in pre-launch. This policy explains what personal information we collect through the Vendr website and waitlist, how we use it, and your rights under the Protection of Personal Information Act, 2013 (POPIA).',
+    getEntityLine(),
+    `For anything privacy-related, contact ${getPrivacyEmail()}.`,
+  ];
+}
 
-export type PrivacySection = { heading: string; body: string };
+export function getPrivacySections(): LegalSection[] {
+  const privacyEmail = getPrivacyEmail();
 
-export const PRIVACY_SECTIONS: PrivacySection[] = [
-  {
-    heading: "1. Who We Are",
-    body: "[PENDING APPROVED LEGAL COPY — company name, registration number, registered address, information officer details]",
-  },
-  {
-    heading: "2. Information We Collect",
-    body: "[PENDING APPROVED LEGAL COPY — categories of personal information collected (name, email, phone, device/browser data, referral codes), lawful basis for collection under POPIA]",
-  },
-  {
-    heading: "3. How We Use Your Information",
-    body: "[PENDING APPROVED LEGAL COPY — purposes: prelaunch access management, referral tracking, communication; optional marketing communications tracked separately from core waitlist processing]",
-  },
-  {
-    heading: "4. Sharing of Information",
-    body: "[PENDING APPROVED LEGAL COPY — third-party processors (email provider, hosting, rate-limiting), no sale of personal data, cross-border transfer disclosure where applicable]",
-  },
-  {
-    heading: "5. Retention",
-    body: "[PENDING APPROVED LEGAL COPY — retention periods per category, deletion policy]",
-  },
-  {
-    heading: "6. Your Rights (POPIA)",
-    body: "[PENDING APPROVED LEGAL COPY — right of access, correction, deletion, objection; how to exercise rights; contact details for information officer]",
-  },
-  {
-    heading: "7. Cookies and Tracking",
-    body: "[PENDING APPROVED LEGAL COPY — cookies and browser storage used (CSRF session cookie, referral attribution), purpose, opt-out mechanism]",
-  },
-  {
-    heading: "8. Security",
-    body: "[PENDING APPROVED LEGAL COPY — technical and organisational measures]",
-  },
-  {
-    heading: "9. Changes to This Policy",
-    body: "[PENDING APPROVED LEGAL COPY — how changes are communicated, version history]",
-  },
-  {
-    heading: "10. Contact",
-    body: "[PENDING APPROVED LEGAL COPY — information officer name, email address, physical address]",
-  },
-];
-
-const hasUnresolvedPlaceholders = PRIVACY_SECTIONS.some((s) => s.body.startsWith("[PENDING"));
-
-// Defensive check, not just a status flag: even if someone flips
-// PRIVACY_CONTENT_STATUS to "APPROVED" without replacing every placeholder
-// section, this still returns false — there is no code path that lets
-// leftover placeholder text render as an approved policy.
-export function isPrivacyContentApproved(): boolean {
-  return PRIVACY_CONTENT_STATUS === "APPROVED" && !hasUnresolvedPlaceholders;
+  return [
+    {
+      heading: "What we collect",
+      body: [
+        // Accuracy-pass edit #1: the provided copy said "your first name" —
+        // the signup DTO requires both firstName and lastName
+        // (apps/api/src/prelaunch/dto/create-insider.dto.ts). Corrected to
+        // "first and last name" to match what the form actually collects.
+        "When you join the waitlist we collect your first and last name, email address, phone number, whether you are joining as a client or a creative, an optional referral code if you arrived through an invite link, and — only if you tick the box — your marketing preference, together with the date and time you gave it.",
+        // Accuracy-pass edit #2: added "and browser/device information" —
+        // PrelaunchLead.userAgent is captured and stored on every signup
+        // record alongside ipAddress (apps/api/prisma/schema.prisma), and
+        // the original copy mentioned only IP address.
+        "Automatically, our systems process your IP address and browser/device information for security and rate limiting, and our hosting infrastructure keeps standard server logs. We use no analytics, advertising, or tracking technologies on this site.",
+      ],
+    },
+    {
+      heading: "Why we collect it",
+      body: [
+        "We use your information to reserve and administer your place on the waitlist, including Founding 100 applications; to send you a welcome email and important service messages about the waitlist, the Founding 100 programme, and launch (these are service communications, not marketing); to credit referrals fairly under our referral rules; to keep the site secure and prevent abuse; and to comply with law.",
+        "Your phone number is collected for operational contact only: booking communications, urgent schedule changes, creator verification, account recovery, and resolving operational issues. Providing a phone number is never treated as marketing consent.",
+        "We send marketing updates only if you opt in, and you can withdraw that consent at any time without affecting your waitlist place.",
+        "We collect the minimum we need and do not use your information for purposes unrelated to the above.",
+      ],
+    },
+    {
+      heading: "Cookies and local storage",
+      body: [
+        "We use a small number of strictly functional items and no tracking cookies: a security cookie that protects the signup form against request forgery; local storage of a referral code (kept for up to 30 days) so referrals are credited correctly; and local or session storage for basic site preferences, such as items you have saved in the app preview and whether you have already seen our intro animation. None of these identify you across other websites and none are used for advertising.",
+      ],
+    },
+    {
+      heading: "Who we share it with",
+      body: [
+        "We never sell personal information and we show no advertising. We share information only with service providers who help us run Vendr: Resend, which delivers our transactional email and receives your email address, first name, signup type, and referral or invite details; Upstash, which provides security rate-limiting infrastructure processing a key derived from your IP address; and Vercel, our hosting provider, which serves the site and keeps standard server logs. We may also share information with professional advisers or authorities where the law requires it.",
+        "Some of these providers process data outside South Africa, including in the United States and the European Union. Where that happens, we use providers that commit to appropriate contractual and security safeguards, consistent with section 72 of POPIA.",
+      ],
+    },
+    {
+      heading: "How long we keep it",
+      body: [
+        `We keep waitlist information only while it serves the purpose you gave it to us for. If Vendr launches and you create an account, your details will be carried over. Waitlist records that are no longer needed — for example, if you choose not to create an account after launch, or you ask to be removed — are deleted. You can leave the waitlist at any time by emailing ${privacyEmail}.`,
+      ],
+    },
+    {
+      heading: "Your rights",
+      body: [
+        `Under POPIA you may ask us to confirm what personal information we hold about you, to access it, to correct it, or to delete it; you may object to processing; and you may withdraw marketing consent at any time. Email ${privacyEmail} and we will respond as soon as reasonably possible; we may need to verify your identity first. If you are unhappy with how we handle your information, you may lodge a complaint with the Information Regulator (South Africa) at https://inforegulator.org.za.`,
+      ],
+    },
+    {
+      heading: "Age",
+      body: [
+        `Vendr is intended for people aged 18 and older. We do not knowingly collect personal information from anyone under 18; if you believe we have, contact ${privacyEmail} and we will delete it.`,
+      ],
+    },
+    {
+      heading: "Security",
+      body: [
+        "We protect your information with encryption in transit, access controls, request-forgery protection, rate limiting, and by collecting as little as possible in the first place. No system is perfectly secure, but we design ours to reduce risk.",
+      ],
+    },
+    {
+      heading: "Changes to this policy",
+      body: [
+        "We will post any updates on this page and update the effective date above. If a change is material, we will notify the waitlist by email.",
+      ],
+    },
+  ];
 }
