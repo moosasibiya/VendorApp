@@ -26,6 +26,12 @@ export function VendrFooter() {
           >
             Privacy Policy
           </Link>
+          <Link
+            href="/terms"
+            style={{ fontFamily: "Manrope, sans-serif", fontSize: 10, letterSpacing: ".28em", textTransform: "uppercase", color: "var(--v-muted-dim)", textDecoration: "none" }}
+          >
+            Waitlist Terms
+          </Link>
         </div>
       </div>
     </footer>

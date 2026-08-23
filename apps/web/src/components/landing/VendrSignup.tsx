@@ -409,9 +409,9 @@ export function VendrSignup() {
                 </p>
 
                 <p className="v-popia">
-                  We&apos;ll use these details to manage your place in the Insider Programme,
-                  send your confirmation, and track referrals. See our{" "}
-                  <a href="/privacy">Privacy policy</a> for how your information is handled.
+                  By joining the waitlist you agree to the{" "}
+                  <a href="/terms">Waitlist Terms</a> and acknowledge the{" "}
+                  <a href="/privacy">Privacy Policy</a>.
                 </p>
               </form>
             )}
