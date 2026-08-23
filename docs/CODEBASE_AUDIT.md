@@ -321,6 +321,19 @@ git push --force
 3. Any GitHub/GitLab pull requests referencing pre-purge commit SHAs will show as unmerged/conflicting after the rewrite and need to be recreated from the new history.
 4. Treat the exposed hashes as compromised regardless of purge timing — this data has already been in git history and any clone taken before the purge retains it; a purge stops *future* exposure, it does not undo past exposure.
 
+#### History purge executed — 2026-08-24 (local only, push still pending)
+
+- **Purged from local history on 2026-08-24** using `git filter-repo --path apps/api/data/users.json --invert-paths --force`, run directly against this working copy (not a side clone) after a full verified backup bundle was taken first. `--force` was required because filter-repo refuses to run against anything it doesn't recognize as a freshly packed clone; the backup bundle exists precisely so that override is safe.
+- **Backup bundle:** `/c/Users/moosa/Desktop/Dev/vendr-backup-2026-08-24.bundle` (`git bundle create ../vendr-backup-2026-08-24.bundle --all`, verified with `git bundle verify` — reports "the bundle records a complete history" and captures all 8 local branches, all `origin/*` remote-tracking refs, the `archive/marketplace-v1` tag, and both linked worktrees' HEADs). Keep this file until the force-push below is confirmed on the remote, then it may be archived offline.
+- **All commit hashes on every local branch prior to 2026-08-24 are invalidated.** This is not limited to `prod/frontend-hardening` — `git filter-repo` rewrites the whole object store, so `main`, `chore/audit-remediation`, `chore/ui-driven-cleanup`, `feat/marketplace-foundation-autonomous`, `ops/prod-env-workflow`, `prod/backend-hardening`, and `prod/prelaunch-release-candidate` all now have new commit hashes from their very first commit onward, even on commits that never touched the file. The `archive/marketplace-v1` tag was rewritten along with everything else. Commit count on `prod/frontend-hardening` is unchanged (59 → 59): no commit consisted *only* of changes to the purged file, so none were dropped outright — every commit was re-hashed, none was removed.
+- **Verified post-purge:** `git log --all --full-history -- apps/api/data/users.json` returns nothing (fully gone from every ref); the current `prod/frontend-hardening` HEAD tree is byte-identical to its pre-purge tree (diffed directly against the backup bundle's copy of the branch — zero output); both linked worktrees (`.worktrees/backend-hardening`, `.worktrees/prelaunch-release-candidate`) came through with clean `git status` and their HEADs correctly repointed to the rewritten commits for their respective branches, not left dangling.
+- **origin remote:** removed by `git filter-repo` as its own safety measure, then re-added pointing at the original URL. Nothing else about the remote configuration changed.
+- **Force-push is still owner action, not yet done.** This local rewrite has not been pushed anywhere. The exact command the owner needs to run (from this working copy, since it now holds the rewritten history):
+  ```
+  git push --force-with-lease origin prod/frontend-hardening
+  ```
+  Any other existing clone or checkout of this repository — anyone else's machine, CI caches, another worktree elsewhere — is now stale relative to this rewritten history and must be deleted and re-cloned fresh after that push is confirmed, per the "Required follow-up" list above (a `git pull` against stale history will resurrect the purged blob).
+
 **MEDIUM**
 - `apps/api/README.md` documents a nonexistent backend (JWT auth, Google OAuth setup, seed/import scripts, unused env vars). A new engineer following it will hit missing scripts and undocumented failures.
 - Root `Makefile`'s `db:seed` target calls `pnpm --filter @vendorapp/api run db:seed:core`, a script that does not exist in `apps/api/package.json` — `make db:seed` fails immediately.
