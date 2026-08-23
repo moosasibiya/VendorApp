@@ -91,6 +91,31 @@ describe('Prelaunch (e2e)', () => {
     expect(response.body.data.inviteLink).toContain(
       response.body.data.referralCode,
     );
+    // No marketingConsent sent — must persist as false with no timestamp,
+    // never inferred from anything else on the signup.
+    expect(response.body.data.marketingConsent).toBe(false);
+    expect(response.body.data.marketingConsentAt).toBeNull();
+  });
+
+  it('persists an explicit marketing-consent opt-in with a timestamp', async () => {
+    const { agent, csrfToken } = await agentWithCsrfToken(app);
+
+    const response = await agent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        firstName: 'Consenting',
+        lastName: 'Person',
+        email: uniqueEmail('consent'),
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+        marketingConsent: true,
+      })
+      .expect(201);
+
+    expect(response.body.data.marketingConsent).toBe(true);
+    expect(typeof response.body.data.marketingConsentAt).toBe('string');
   });
 
   it('rejects a mutation with a missing or mismatched CSRF token', async () => {
@@ -268,8 +293,46 @@ describe('Prelaunch (e2e)', () => {
 
     expect(typeof response.body.data.insiderCount).toBe('number');
     expect(response.body.data.total).toBe(100);
+    // foundingCount is a distinct query (ARTIST-track signups only) — never
+    // the same figure as insiderCount reused/clamped.
+    expect(typeof response.body.data.foundingCount).toBe('number');
     expect(response.headers['cache-control']).toBe('public, max-age=10');
   });
+
+  it('counts founding signups independently of total waitlist signups', async () => {
+    const before = await request(app.getHttpServer())
+      .get('/api/prelaunch/stats')
+      .expect(200);
+
+    // A CLIENT signup grows the waitlist total but must not grow the
+    // founding (creative-track) count.
+    const { agent, csrfToken } = await agentWithCsrfToken(app);
+    await agent
+      .post('/api/prelaunch/insiders')
+      .set('X-Forwarded-For', freshIp())
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        firstName: 'Client',
+        lastName: 'Signup',
+        email: uniqueEmail('client-not-founding'),
+        phoneNumber: '0821234567',
+        userType: 'CLIENT',
+      })
+      .expect(201);
+
+    // Bypass the 10s stats cache so this assertion isn't flaky under CI
+    // timing — wait it out rather than poking private service state.
+    await new Promise((resolve) => setTimeout(resolve, 10_100));
+
+    const after = await request(app.getHttpServer())
+      .get('/api/prelaunch/stats')
+      .expect(200);
+
+    expect(after.body.data.insiderCount).toBe(
+      before.body.data.insiderCount + 1,
+    );
+    expect(after.body.data.foundingCount).toBe(before.body.data.foundingCount);
+  }, 15_000);
 
   it('serves a short-lived cached stats count instead of hitting the database on every request', async () => {
     const before = await request(app.getHttpServer())

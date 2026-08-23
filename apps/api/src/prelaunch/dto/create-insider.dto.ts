@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsOptional,
@@ -36,6 +37,8 @@ export class CreateInsiderDto {
   )
   email!: string;
 
+  // Operational contact only (booking/verification communication) — collecting
+  // this never implies marketing consent. See marketingConsent below.
   @IsString()
   @MinLength(7)
   @MaxLength(32)
@@ -44,6 +47,13 @@ export class CreateInsiderDto {
 
   @IsIn(USER_TYPES)
   userType!: (typeof USER_TYPES)[number];
+
+  // Explicit, separate opt-in — genuinely optional. Omitted or false means
+  // exactly the same thing: no marketing consent was given. Never inferred
+  // from any other field (phone number, referral, etc).
+  @IsOptional()
+  @IsBoolean()
+  marketingConsent?: boolean;
 
   @IsOptional()
   @IsString()

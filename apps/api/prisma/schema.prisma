@@ -32,6 +32,9 @@ model PrelaunchLead {
   name            String?
   firstName       String                @default("")
   lastName        String                @default("")
+  // Operational contact only (booking/verification communication) — never
+  // implies marketing consent. See marketingConsent below for that, which is
+  // an explicit, separate, timestamped opt-in.
   phoneNumber     String                @default("")
   userType        PrelaunchInsiderUserType @default(CLIENT)
   referralCode    String                @unique
@@ -43,6 +46,12 @@ model PrelaunchLead {
   referralCreditedAt DateTime?
   verifiedAt      DateTime?
   verifiedBy      String?
+  // Explicit, separate opt-in — distinct from waitlist/Insider Programme
+  // membership. Defaults to false for every historical row (accurate: no
+  // signup before this field existed ever captured a consent choice).
+  // marketingConsentAt is set only at the moment consent is given as true.
+  marketingConsent   Boolean            @default(false)
+  marketingConsentAt DateTime?
   interestType    PrelaunchLeadInterest @default(GENERAL)
   source          String                @default("PRELAUNCH_PAGE") @db.VarChar(64)
   ipAddress       String?               @db.VarChar(64)

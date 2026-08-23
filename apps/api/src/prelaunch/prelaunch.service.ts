@@ -70,6 +70,7 @@ export class PrelaunchService {
     }
 
     const referralCode = await this.generateReferralCode(input.firstName);
+    const marketingConsent = input.marketingConsent === true;
 
     let lead: PrelaunchLead;
     let foundingPosition: number;
@@ -97,6 +98,10 @@ export class PrelaunchService {
             // above), so there's no future path that re-runs this block for
             // the same lead and credits its referrer a second time.
             referralCreditedAt: referrer ? new Date() : null,
+            // Set only when consent is true — omitted/false both persist as
+            // false with no timestamp, since neither is a consent event.
+            marketingConsent,
+            marketingConsentAt: marketingConsent ? new Date() : null,
             interestType:
               input.userType === 'ARTIST'
                 ? PrelaunchLeadInterest.CREATIVE
@@ -273,6 +278,8 @@ export class PrelaunchService {
       referralCount: number;
       createdAt: Date;
       verifiedAt: Date | null;
+      marketingConsent: boolean;
+      marketingConsentAt: Date | null;
     },
     duplicate: boolean,
     foundingPosition: number,
@@ -294,6 +301,8 @@ export class PrelaunchService {
       foundingPosition,
       createdAt: lead.createdAt.toISOString(),
       verifiedAt: lead.verifiedAt?.toISOString() ?? null,
+      marketingConsent: lead.marketingConsent,
+      marketingConsentAt: lead.marketingConsentAt?.toISOString() ?? null,
       duplicate,
     };
   }
@@ -305,21 +314,58 @@ export class PrelaunchService {
   // (see Phase 6 of the launch report) — it never serves a cached error as
   // a real count, since a throw here skips the cache write below entirely.
   private statsCache: {
-    value: { insiderCount: number; total: number };
+    value: { insiderCount: number; total: number; foundingCount: number };
     expiresAtMs: number;
   } | null = null;
   private static readonly STATS_CACHE_TTL_MS = 10_000;
+  // Founding 100 capacity — a fixed programme cap, not the size of the
+  // overall waitlist. See getFoundingCount() for what counts toward it.
+  private static readonly FOUNDING_CAPACITY = 100;
 
-  async getStats(): Promise<{ insiderCount: number; total: number }> {
+  // Total Insider Programme signups, of any role. This is the public
+  // "waitlist size" figure — independent of foundingCount below.
+  private countWaitlistSignups(): Promise<number> {
+    return this.prisma.prelaunchLead.count({
+      where: { source: 'INSIDER_PROGRAMME' },
+    });
+  }
+
+  // Founding 100 is a creative-only programme (its headline benefit — a
+  // reduced commission rate — only means anything for a creative, who is the
+  // one who pays commission). Every Insider Programme signup already
+  // declares its role at signup time via `userType`, so that field is used
+  // directly rather than adding a new one. This is a signup-role proxy, not
+  // a real membership check: it does not yet require the creative to have
+  // been through any acceptance/verification step, because that lifecycle
+  // doesn't exist yet (see docs/VENDR_PRODUCT_SPEC.md — creator verification
+  // is TARGET, not implemented). It also does not stop counting once past
+  // 100 signups; the founding cap is enforced by the frontend's display
+  // clamp today, not by this query.
+  private countFoundingSignups(): Promise<number> {
+    return this.prisma.prelaunchLead.count({
+      where: { source: 'INSIDER_PROGRAMME', userType: 'ARTIST' },
+    });
+  }
+
+  async getStats(): Promise<{
+    insiderCount: number;
+    total: number;
+    foundingCount: number;
+  }> {
     const now = Date.now();
     if (this.statsCache && this.statsCache.expiresAtMs > now) {
       return this.statsCache.value;
     }
 
-    const insiderCount = await this.prisma.prelaunchLead.count({
-      where: { source: 'INSIDER_PROGRAMME' },
-    });
-    const value = { insiderCount, total: 100 };
+    const [insiderCount, foundingCount] = await Promise.all([
+      this.countWaitlistSignups(),
+      this.countFoundingSignups(),
+    ]);
+    const value = {
+      insiderCount,
+      total: PrelaunchService.FOUNDING_CAPACITY,
+      foundingCount,
+    };
     this.statsCache = {
       value,
       expiresAtMs: now + PrelaunchService.STATS_CACHE_TTL_MS,
