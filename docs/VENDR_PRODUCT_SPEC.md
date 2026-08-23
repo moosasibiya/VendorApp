@@ -97,6 +97,7 @@ Commission on successful bookings is the current, primary revenue mechanism. Arc
 - Phone numbers are collected for operational purposes only (booking coordination, verification contact) and never imply marketing consent.
 - Retention is purpose-limited. Don't invent a retention period where none has been decided — flag it as unresolved (see below) rather than picking an arbitrary number.
 - POPIA principles (purpose limitation, data minimisation, lawful basis, subject rights, security safeguards) apply to every feature that touches personal data, not only the ones explicitly called out here.
+- **Legal pages installed 2026-08-23**: `/privacy` (Privacy Policy) and `/terms` (Waitlist Terms) are live, publicly crawlable, linked from the site footer and from a notice on the signup form, and no longer gated behind a DRAFT banner. Content is owner-provided; legal entity name and contact emails render from `apps/web/src/lib/legal-config.ts`, not hardcoded. **This copy has not been reviewed by an attorney** — see Unresolved decisions below. Installing it publicly was an explicit instruction for this pass, not a substitute for that review.
 
 ## Current implementation status
 
@@ -106,7 +107,8 @@ As of `docs/CODEBASE_AUDIT.md` (2026-08-23) and the remediation pass that follow
 
 These are not engineering calls — they need a founder/business/legal decision before the corresponding TARGET section above can be built correctly:
 
-- **Legal entity name** — the registered company name to appear in the privacy policy, contracts, and legal footers.
+- **Legal entity name** — the registered company name to appear in the privacy policy, contracts, and legal footers. Until set (via `NEXT_PUBLIC_LEGAL_ENTITY_NAME`), `/privacy` and `/terms` render interim wording rather than a guessed or hardcoded name.
+- **Attorney/Information-Officer review of `/privacy` and `/terms`** — the copy installed 2026-08-23 is owner-provided and technically fact-checked against the codebase (see `docs/CODEBASE_AUDIT.md`'s corresponding session report for the specific corrections made), but has not been reviewed by counsel or signed off by an Information Officer. Treat it as live-but-provisional, not final.
 - **Payment provider** — which South African payment provider Vendr integrates with (informs the shape of the `PaymentProvider` adapter, but not core domain logic, which must stay provider-agnostic regardless of the choice).
 - **Standard commission rate** for non-Founding creatives (Founding Members get a fixed 10% for six months — what's the rate after that, and for creatives who join outside the Founding 100?).
 - **Review-period length** — how long a client has to approve or dispute a delivered booking before payout eligibility triggers automatically.
