@@ -19,3 +19,9 @@ coverage
 # "Remediation status" — apps/api/data/users.json previously leaked real
 # password hashes/salts from the removed auth system).
 apps/api/data/
+
+# Linked git worktrees (git worktree add .worktrees/<name>). These were
+# previously accidentally tracked as gitlinks (mode 160000) — see
+# docs/CODEBASE_AUDIT.md's Task I note. A worktree's own commit pointer
+# moves independently of the parent repo and should never be tracked here.
+.worktrees/
